@@ -4,8 +4,6 @@ import {
   Users,
   PlayCircle,
   Coins,
-  CalendarCheck,
-  TrendingUp,
   Settings,
   Server,
   KeyRound,
@@ -13,7 +11,6 @@ import {
   Palette,
   Info,
   Sparkles,
-  LayoutGrid,
   Globe,
   Code2,
 } from 'lucide-react';
@@ -28,18 +25,9 @@ import SystemDialog from './SystemDialog';
 
 export type { ViewKey };
 
-/** APIFULI 渠道菜单：仅占位空白页，后续再接入该渠道功能 */
+/** APIFULI 渠道菜单：统一管理账户与 Key 汇总 */
 const APIFULI_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
   { key: 'apifuli-home', label: 'APIFULI', icon: Sparkles },
-];
-
-/** 豆包应用菜单：概述 / 账号管理 / 一键签到 / 额度看板 / 环境配置 */
-const DOUBAO_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
-  { key: 'doubao-overview', label: '概述', icon: LayoutDashboard },
-  { key: 'doubao-accounts', label: '账号管理', icon: Users },
-  { key: 'doubao-checkin', label: '一键签到', icon: CalendarCheck },
-  { key: 'doubao-quota', label: '额度看板', icon: TrendingUp },
-  { key: 'doubao-settings', label: '环境配置', icon: Settings },
 ];
 
 /** CodeArts 应用菜单（华为云码道，国内站：AK/SK 入池 + 签到 + 积分 + 网关资源调度） */
@@ -62,13 +50,12 @@ const BUDDYAI_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
   { key: 'buddyai-settings', label: '环境配置', icon: Settings },
 ];
 
-/** 应用切换 Tab：apifuli = APIFULI 渠道占位空白页；codearts = 华为云码道；doubao = 豆包；
+/** 应用切换 Tab：apifuli = APIFULI 统一管理；codearts = 华为云码道；
  *  buddy-ai = 国际版独立池（默认隐藏，系统设置-应用显示 opt-in）。
- *  Trae / Qoder / 国内 Buddy（WorkBuddy）渠道已移除。 */
+ *  Trae / Qoder / 国内 Buddy（WorkBuddy）/ 豆包 渠道已移除。 */
 export const APP_TABS: { key: AppKey; label: string; icon: typeof Users; disabled?: boolean; title?: string }[] = [
-  { key: 'apifuli', label: 'APIFULI', icon: Sparkles, title: 'APIFULI 渠道（空白页）' },
+  { key: 'apifuli', label: 'APIFULI', icon: Sparkles, title: 'APIFULI 渠道（apifuli.com 账户与 Key 统一管理）' },
   { key: 'codearts', label: 'CodeArts', icon: Code2, title: '华为云码道（国内站）' },
-  { key: 'doubao', label: '豆包', icon: LayoutGrid },
   { key: 'buddy-ai', label: 'BuddyAI', icon: Globe, title: 'Buddy 国际版（buddy-ai 独立池）' },
 ];
 
@@ -116,11 +103,9 @@ export default function Sidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeApp, pinnedApp, settings?.hidden_apps, settings?.buddy_ai_visible, settings?.codearts_visible]);
 
-  // 按当前应用切换菜单：APIFULI → 占位空白页；豆包 → 3 页；CodeArts → 6 页；BuddyAI → 6 页
+  // 按当前应用切换菜单：APIFULI → 统一管理页；CodeArts → 6 页；BuddyAI → 6 页
   const nav =
-    activeApp === 'doubao'
-      ? DOUBAO_NAV
-      : activeApp === 'codearts'
+    activeApp === 'codearts'
       ? CODEARTS_NAV
       : activeApp === 'buddy-ai'
       ? BUDDYAI_NAV

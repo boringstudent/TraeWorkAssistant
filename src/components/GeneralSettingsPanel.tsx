@@ -576,7 +576,7 @@ export default function GeneralSettingsPanel() {
         </div>
         <p className="mb-3 text-xs text-slate-400">
           签到完成 / 调度任务失败 / 定时任务完成（默认关，仅签到/成长类奖励任务，快照/续期/同步类高频任务不推；注意 Server酱 免费档每日仅 5 条）时推送到手机（Bark / Server酱 / PushPlus）或自建
-          Webhook，对全部应用（APIFULI、CodeArts、豆包、Buddy 国际版）共用，未配置的渠道自动跳过；修改后点底部「保存设置」生效。
+          Webhook，对全部应用（APIFULI、CodeArts、Buddy 国际版）共用，未配置的渠道自动跳过；修改后点底部「保存设置」生效。
         </p>
         {/* 事件开关组：横排一条，与下方渠道输入视觉分离 */}
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-slate-200/70 bg-slate-50/60 px-3.5 py-2.5 text-sm dark:border-zinc-700/50 dark:bg-zinc-800/30">

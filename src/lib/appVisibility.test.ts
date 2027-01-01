@@ -16,21 +16,19 @@ const s = (app_order: unknown[]): Settings => ({ app_order }) as unknown as Sett
 describe('getOrderedApps', () => {
   it('null settings / 空 app_order 返回全默认顺序', () => {
     expect(getOrderedApps(null)).toEqual(ALL_APPS);
-    expect(getOrderedApps(s([]))).toEqual(['apifuli', 'codearts', 'doubao', 'buddy-ai']);
+    expect(getOrderedApps(s([]))).toEqual(['apifuli', 'codearts', 'buddy-ai']);
   });
 
   it('自定义顺序按 app_order 存储顺序输出，未提及项默认补尾', () => {
-    expect(getOrderedApps(s(['doubao', 'apifuli']))).toEqual([
-      'doubao',
-      'apifuli',
+    expect(getOrderedApps(s(['codearts', 'apifuli']))).toEqual([
       'codearts',
+      'apifuli',
       'buddy-ai',
     ]);
   });
 
   it('非法 key 与已移除渠道 key 丢弃，不影响其余排序', () => {
     expect(getOrderedApps(s(['qoder', 'trae', 'unknown', 'doubao', 'buddy']))).toEqual([
-      'doubao',
       'apifuli',
       'codearts',
       'buddy-ai',
@@ -38,16 +36,15 @@ describe('getOrderedApps', () => {
   });
 
   it('重复 key 保序去重（后端归一化的前端二次防御）', () => {
-    expect(getOrderedApps(s(['doubao', 'apifuli', 'doubao', 'apifuli']))).toEqual([
-      'doubao',
-      'apifuli',
+    expect(getOrderedApps(s(['codearts', 'apifuli', 'codearts', 'apifuli']))).toEqual([
       'codearts',
+      'apifuli',
       'buddy-ai',
     ]);
   });
 
   it('老配置只含部分应用时按默认顺序补尾（新版本新增应用兼容）', () => {
-    expect(getOrderedApps(s(['doubao']))).toEqual(['doubao', 'apifuli', 'codearts', 'buddy-ai']);
+    expect(getOrderedApps(s(['codearts']))).toEqual(['codearts', 'apifuli', 'buddy-ai']);
   });
 });
 
@@ -58,7 +55,7 @@ describe('渠道移除与 APIFULI 默认渠道', () => {
     expect(getPinnedApp({ pinned_app: 'trae' } as unknown as Settings)).toBe('apifuli');
     expect(getPinnedApp({ pinned_app: 'qoder' } as unknown as Settings)).toBe('apifuli');
     expect(getPinnedApp({ pinned_app: 'buddy' } as unknown as Settings)).toBe('apifuli');
-    expect(getPinnedApp({ pinned_app: 'doubao' } as unknown as Settings)).toBe('doubao');
+    expect(getPinnedApp({ pinned_app: 'doubao' } as unknown as Settings)).toBe('apifuli');
   });
 
   it('已移除渠道的资源池不再可见，custom 与未知（如 apifuli）仍可见', () => {

@@ -1,7 +1,7 @@
 import type { AppKey, Settings } from '../types';
 
-/** 全部合法应用 key（Trae / Qoder / 国内 Buddy 已从渠道列表移除） */
-export const ALL_APPS: AppKey[] = ['apifuli', 'codearts', 'doubao', 'buddy-ai'];
+/** 全部合法应用 key（Trae / Qoder / 国内 Buddy / 豆包 已从渠道列表移除） */
+export const ALL_APPS: AppKey[] = ['apifuli', 'codearts', 'buddy-ai'];
 
 /** 默认固定应用（主渠道，固定且不可隐藏） */
 export const DEFAULT_PINNED_APP: AppKey = 'apifuli';

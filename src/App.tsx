@@ -7,11 +7,6 @@ import { useAppStore } from './store';
 import { api } from './lib/tauri';
 import { resolveTheme } from './lib/themes';
 import ApifuliPage from './pages/apifuli/ApifuliPage';
-import DoubaoOverview from './pages/doubao/DoubaoOverview';
-import DoubaoAccounts from './pages/doubao/DoubaoAccounts';
-import DoubaoCheckin from './pages/doubao/DoubaoCheckin';
-import DoubaoQuotaDashboard from './pages/doubao/DoubaoQuotaDashboard';
-import DoubaoSettings from './pages/doubao/DoubaoSettings';
 // 积分看板：CodeArts 页通过 platform="codearts" 复用该组件
 import CreditsDashboard from './pages/dashboard/Dashboard';
 import CodeArtsOverview from './pages/codearts/CodeArtsOverview';
@@ -31,16 +26,6 @@ function renderView(view: string) {
   switch (view) {
     case 'apifuli-home':
       return <ApifuliPage />;
-    case 'doubao-overview':
-      return <DoubaoOverview />;
-    case 'doubao-accounts':
-      return <DoubaoAccounts />;
-    case 'doubao-checkin':
-      return <DoubaoCheckin />;
-    case 'doubao-quota':
-      return <DoubaoQuotaDashboard />;
-    case 'doubao-settings':
-      return <DoubaoSettings />;
     case 'codearts-overview':
       return <CodeArtsOverview />;
     case 'codearts-credits':

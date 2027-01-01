@@ -2,14 +2,8 @@
 // 嵌套对象（CheckinOpts / LogsOpts / Settings）的字段必须保持 snake_case。
 
 export type ViewKey =
-  // APIFULI 渠道（占位空白页，后续接入）
+  // APIFULI 渠道统一管理页（apifuli.com 账户与 Key 汇总）
   | 'apifuli-home'
-  // 豆包应用页面（侧边栏应用切换 Tab → 豆包）
-  | 'doubao-overview'
-  | 'doubao-accounts'
-  | 'doubao-checkin'
-  | 'doubao-quota'
-  | 'doubao-settings'
   | 'codearts-credits'
   // CodeArts（华为云码道，国内站）应用页面（AK/SK 录入 + 签到 + 积分 + 网关资源调度）
   | 'codearts-overview'
@@ -25,14 +19,13 @@ export type ViewKey =
   | 'buddyai-api-service'
   | 'buddyai-settings';
 
-/** 侧边栏应用切换（左下角 Tab）：APIFULI / CodeArts / 豆包 / BuddyAI（buddy-ai 国际版） */
-export type AppKey = 'apifuli' | 'codearts' | 'doubao' | 'buddy-ai';
+/** 侧边栏应用切换（左下角 Tab）：APIFULI / CodeArts / BuddyAI（buddy-ai 国际版） */
+export type AppKey = 'apifuli' | 'codearts' | 'buddy-ai';
 
 /** 各应用的默认落地页 */
 export const APP_HOME_VIEW: Record<AppKey, ViewKey> = {
   apifuli: 'apifuli-home',
   codearts: 'codearts-overview',
-  doubao: 'doubao-overview',
   'buddy-ai': 'buddyai-overview',
 };
 
@@ -2446,4 +2439,42 @@ export interface CodeartsUsageStatus {
   has_data: boolean;
   min_date: string | null;
   last_sync_end: string | null;
+}
+
+/** APIFULI（apifuli.com）账户下的单个 Key（列表只下发掩码） */
+export interface ApifuliKeyView {
+  id: string;
+  name: string;
+  group_id: unknown;
+  group_name: string;
+  status: string;
+  quota: number;
+  quota_used: number;
+  expires_at: unknown;
+  rate_limit_5h: number;
+  rate_limit_1d: number;
+  rate_limit_7d: number;
+  masked: string;
+  has_secret: boolean;
+  created_at: unknown;
+}
+
+/** APIFULI 统一管理账户视图（Key 已按账户汇总） */
+export interface ApifuliAccountView {
+  id: string;
+  email: string;
+  note: string;
+  site: string;
+  state: string;
+  error: string;
+  logged_in: boolean;
+  last_login_at: number;
+  last_refresh_at: number;
+  balance: number | null;
+  groups: unknown[];
+  keys: ApifuliKeyView[];
+  key_count: number;
+  total_quota: number;
+  total_quota_used: number;
+  has_password: boolean;
 }

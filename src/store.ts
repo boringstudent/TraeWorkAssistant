@@ -305,7 +305,7 @@ function defaultSettings(): Settings {
     notify_pushplus_token: null,
     notify_pushplus_template: null,
     notify_pushplus_topic: null,
-    // 侧边栏应用显示：默认固定 APIFULI（渠道空白页），Doubao 显示；
+    // 侧边栏应用显示：默认固定 APIFULI（apifuli.com 统一管理页）；
     // CodeArts / BuddyAI（buddy-ai 国际版）默认不展示（独立 opt-in 开关，见应用显示面板）
     pinned_app: 'apifuli',
     hidden_apps: [],
@@ -994,9 +994,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (!validNotify.includes(settings.notify)) settings.notify = 'toast';
       // 侧边栏应用显示兜底：旧版本配置缺字段/脏值归一，固定应用非法回退 apifuli 且强制可见；
       // buddy-ai / codearts（opt-in 应用）不参与固定应用、不进隐藏列表（可见性走独立开关，
-      // 与后端 state.rs 归一口径一致）；旧配置中的 trae / buddy / qoder 键在此被丢弃
-      const validApps: AppKey[] = ['apifuli', 'doubao'];
-      const pinnableApps: AppKey[] = ['apifuli', 'doubao'];
+      // 与后端 state.rs 归一口径一致）；旧配置中的 trae / buddy / qoder / doubao 键在此被丢弃
+      const validApps: AppKey[] = ['apifuli'];
+      const pinnableApps: AppKey[] = ['apifuli'];
       if (!pinnableApps.includes(settings.pinned_app as AppKey)) settings.pinned_app = 'apifuli';
       settings.hidden_apps = (settings.hidden_apps ?? []).filter(
         (a): a is AppKey => validApps.includes(a) && a !== settings.pinned_app,
@@ -1028,7 +1028,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       // 审查 #7 修复：图标白名单对齐后端 state.rs 口径含 buddy-ai（应用显示面板行首
       // 入口放行自定义图标；原沿用 hidden_apps 的 validApps 缺 buddy-ai，每次刷新
       // 都把 buddy-ai 自定义图标清除并随 saveSettings 写回丢失）
-      const iconApps: AppKey[] = ['apifuli', 'codearts', 'doubao', 'buddy-ai'];
+      const iconApps: AppKey[] = ['apifuli', 'codearts', 'buddy-ai'];
       const cleanIcons: Partial<Record<AppKey, string>> = {};
       for (const [k, v] of Object.entries(settings.app_icons ?? {})) {
         if (iconApps.includes(k as AppKey) && typeof v === 'string' && v.trim()) {

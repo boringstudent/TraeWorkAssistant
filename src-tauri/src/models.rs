@@ -527,7 +527,7 @@ pub struct Settings {
 /// 的写入侧（settings_set C4 校验）与读取侧（state.rs 归一）共用，杜绝多处
 /// 硬编码漂移——新增应用时仅需改此处与前端 APP_TABS
 pub fn is_valid_app_key(k: &str) -> bool {
-    matches!(k, "apifuli" | "codearts" | "doubao" | "buddy-ai")
+    matches!(k, "apifuli" | "codearts" | "buddy-ai")
 }
 
 fn default_api_port() -> u16 {

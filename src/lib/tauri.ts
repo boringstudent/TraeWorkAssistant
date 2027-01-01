@@ -2,6 +2,7 @@ import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AccountView,
+  ApifuliAccountView,
   ApiServiceStatus,
   BuddyAiAccountView,
   BuddyAiUsageOfficialAll,
@@ -201,6 +202,22 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 
 // 所有 invoke 封装集中于此，字段名严格遵循 Rust 端 snake_case 约定。
 export const api = {
+  apifuli: {
+    listAccounts: () => invoke<ApifuliAccountView[]>('apifuli_list_accounts'),
+    addAccount: (email: string, password: string, note?: string) =>
+      invoke<ApifuliAccountView>('apifuli_add_account', { email, password, note }),
+    loginAccount: (accountId: string) =>
+      invoke<ApifuliAccountView>('apifuli_login_account', { accountId }),
+    syncAccount: (accountId: string) =>
+      invoke<ApifuliAccountView>('apifuli_sync_account', { accountId }),
+    removeAccount: (accountId: string) => invoke('apifuli_remove_account', { accountId }),
+    revealKey: (accountId: string, keyId: string) =>
+      invoke<string>('apifuli_reveal_key', { accountId, keyId }),
+    deleteKey: (accountId: string, keyId: string) =>
+      invoke<ApifuliAccountView>('apifuli_delete_key', { accountId, keyId }),
+    setKeyStatus: (accountId: string, keyId: string, status: 'active' | 'inactive') =>
+      invoke<ApifuliAccountView>('apifuli_set_key_status', { accountId, keyId, status }),
+  },
   env: {
     // TraeWork 合并后唯一客户端检测（原 env_check 已删，统一走 Trae CN 通道）
     check: () => invoke<EnvStatus>('env_check_trae_cn'),

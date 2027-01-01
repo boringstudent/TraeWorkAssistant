@@ -132,6 +132,5 @@ export function resolveAppIcon(name: string | null | undefined): LucideIcon | nu
 export const DEFAULT_APP_ICONS: Record<AppKey, string> = {
   apifuli: 'Sparkles',
   codearts: 'Code2',
-  doubao: 'LayoutGrid',
   'buddy-ai': 'Globe',
 };
