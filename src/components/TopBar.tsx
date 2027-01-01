@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Loader2, Power, PowerOff, ShieldCheck, ShieldAlert, MonitorCheck, MonitorX, Server, Wifi, Play } from 'lucide-react';
+import { ExternalLink, Loader2, MonitorCheck, MonitorX, Server, Play, PowerOff } from 'lucide-react';
 import { useAppStore } from '../store';
 import { Badge } from './ui';
 import { api } from '../lib/tauri';
@@ -35,7 +35,7 @@ function useApiGatewayToggle() {
   return { running, busy, toggle };
 }
 
-/** 网关启停按钮（与启停代理并排） */
+/** 网关启停按钮 */
 function GatewayButton() {
   const { running, busy, toggle } = useApiGatewayToggle();
   return running ? (
@@ -51,19 +51,15 @@ function GatewayButton() {
 
 /**
  * BuddyAI 专区顶栏（buddy-ai 国际版，六页子导航对齐 Buddy 产品形态）：
- * 左列 WorkBuddy AI / CodeBuddy AI 国际客户端安装徽标 + 证书/代理/API 网关状态，
- * 右列 打开WorkBuddy AI / 打开CodeBuddy AI / 启动代理 / 启动API网关。
+ * 左列 WorkBuddy AI / CodeBuddy AI 国际客户端安装徽标 + API 网关状态，
+ * 右列 打开WorkBuddy AI / 打开CodeBuddy AI / 启动API网关（不启动本地代理）。
  * P1 审查修复：国际客户端与国内为不同安装目录（Programs\WorkBuddyAI 与
  * Programs\WorkBuddy），探测/打开走 workbuddy_ai / codebuddy_ai 独立档案，
  * 不再复用国内命令误开国内客户端。
  */
 function BuddyAiTopBar() {
   const pushToast = useAppStore((s) => s.pushToast);
-  const certInstalled = useAppStore((s) => s.certInstalled);
-  const proxy = useAppStore((s) => s.proxy);
   const apiStatus = useAppStore((s) => s.apiStatus);
-  const startProxy = useAppStore((s) => s.startProxy);
-  const stopProxy = useAppStore((s) => s.stopProxy);
   const [wbLocate, setWbLocate] = useState<AppLocate | null>(null);
   const [cbLocate, setCbLocate] = useState<AppLocate | null>(null);
   const [launching, setLaunching] = useState<'wb' | 'cb' | null>(null);
@@ -98,11 +94,9 @@ function BuddyAiTopBar() {
     const label = which === 'wb' ? 'WorkBuddy AI' : 'CodeBuddy AI';
     setLaunching(which);
     try {
-      // 代理运行中时注入 --proxy-server：客户端流量必走本地 MITM 代理，
-      // workbuddy.ai 官网请求（模型目录 /v3/config 等）可抓包
-      const port = proxy.running ? proxy.port : undefined;
-      if (which === 'wb') await api.env.openWorkbuddyAiApp(port);
-      else await api.env.openCodebuddyAiApp(port);
+      // 已移除本地代理：直接启动客户端，不注入 --proxy-server
+      if (which === 'wb') await api.env.openWorkbuddyAiApp();
+      else await api.env.openCodebuddyAiApp();
       pushToast('success', `已启动 ${label}`);
     } catch (err) {
       const msg = String(err);
@@ -134,18 +128,6 @@ function BuddyAiTopBar() {
             <MonitorX size={13} /> CodeBuddy AI未检测到
           </Badge>
         )}
-        {certInstalled ? (
-          <Badge tone="green">
-            <ShieldCheck size={13} /> 证书已信任
-          </Badge>
-        ) : (
-          <Badge tone="amber">
-            <ShieldAlert size={13} /> 证书未信任
-          </Badge>
-        )}
-        <Badge tone={proxy.running ? 'blue' : 'slate'}>
-          <Wifi size={13} /> {proxy.running ? `代理运行中 :${proxy.port}` : '代理未启动'}
-        </Badge>
         <Badge tone={apiStatus?.running ? 'green' : 'slate'}>
           <Server size={13} /> {apiStatus?.running ? `API网关运行中 :${apiStatus.port}` : 'API网关未启动'}
         </Badge>
@@ -157,15 +139,6 @@ function BuddyAiTopBar() {
         <button onClick={() => void launchApp('cb')} className="btn-outline" disabled={launching != null}>
           {launching === 'cb' ? <Loader2 size={15} className="animate-spin" /> : <ExternalLink size={15} />} 打开 CodeBuddy AI
         </button>
-        {proxy.running ? (
-          <button onClick={stopProxy} className="btn-outline">
-            <PowerOff size={15} /> 停止代理
-          </button>
-        ) : (
-          <button onClick={startProxy} className="btn-outline">
-            <Power size={15} /> 启动代理
-          </button>
-        )}
         <GatewayButton />
       </div>
     </>
@@ -173,45 +146,20 @@ function BuddyAiTopBar() {
 }
 
 /**
- * CodeArts 专区顶栏：证书/代理/API 网关状态 + 启停代理 / 启停网关。
+ * CodeArts 专区顶栏：仅 API 网关状态 + 启停网关（直连，不使用本地代理/证书）。
  * CodeArts 为云服务（无本地客户端），不含安装徽标与「打开应用」按钮。
  */
 function CodeArtsTopBar() {
-  const certInstalled = useAppStore((s) => s.certInstalled);
-  const proxy = useAppStore((s) => s.proxy);
   const apiStatus = useAppStore((s) => s.apiStatus);
-  const startProxy = useAppStore((s) => s.startProxy);
-  const stopProxy = useAppStore((s) => s.stopProxy);
 
   return (
     <>
       <div className="flex items-center gap-2">
-        {certInstalled ? (
-          <Badge tone="green">
-            <ShieldCheck size={13} /> 证书已信任
-          </Badge>
-        ) : (
-          <Badge tone="amber">
-            <ShieldAlert size={13} /> 证书未安装
-          </Badge>
-        )}
-        <Badge tone={proxy.running ? 'blue' : 'slate'}>
-          <Wifi size={13} /> {proxy.running ? `代理运行中 :${proxy.port}` : '代理未启动'}
-        </Badge>
         <Badge tone={apiStatus?.running ? 'green' : 'slate'}>
           <Server size={13} /> {apiStatus?.running ? `API网关运行中 :${apiStatus.port}` : 'API网关未启动'}
         </Badge>
       </div>
       <div className="flex items-center gap-2">
-        {proxy.running ? (
-          <button onClick={stopProxy} className="btn-outline">
-            <PowerOff size={15} /> 停止代理
-          </button>
-        ) : (
-          <button onClick={startProxy} className="btn-outline">
-            <Power size={15} /> 启动代理
-          </button>
-        )}
         <GatewayButton />
       </div>
     </>

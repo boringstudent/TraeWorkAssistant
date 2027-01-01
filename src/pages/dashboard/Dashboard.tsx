@@ -21,7 +21,6 @@ import type {
   CodeartsCreditsResult,
   CodeartsCreditsSnapshot,
   CodeartsUsageDailyRow,
-  GroupView,
   QoderCheckinRecord,
   QoderCreditsResult,
   QoderCreditsSnapshot,
@@ -123,46 +122,17 @@ export default function CreditsDashboard({ platform }: { platform: Platform }) {
   // 会话明细 Tab 联动刷新键（refresh 完成后 +1 触发重查缓存，issue #82）
   const [sessionsRefreshKey, setSessionsRefreshKey] = useState(0);
 
-  // ---- 顶部分组/账号筛选（P1 需求②）：平台视图内全局生效（KPI/积分/到期/Token 联动）----
-  // 分组下拉数据源 = 本池 groups_list().GroupView{id,name,uids}（共享分组生效后自动
-  // 包含其他应用创建的分组）；账号候选随分组筛选联动。筛选状态内存态（P1 不做持久化）。
-  const [poolGroups, setPoolGroups] = useState<GroupView[]>([]);
-  const [groupFilter, setGroupFilter] = useState<string[]>([]);
+  // ---- 顶部账号筛选：平台视图内全局生效（KPI/积分/到期/Token 联动）----
+  // 分组功能已移除：仅保留账号筛选，筛选状态内存态。
   const [accountFilter, setAccountFilter] = useState<string[]>([]);
-  // 分组成员可能在他处（账号页/其他池）变更，下拉打开时重拉（失败保留旧值）
-  // CodeArts 池分组共享于 shared_groups（sharedList 聚合返回本池 + 跨池标签组，账号页同款）
-  const reloadPoolGroups = useCallback(() => {
-    const loader =
-      platform === 'trae'
-        ? api.groups.list()
-        : platform === 'buddy'
-          ? api.workbuddy.groups.list()
-          : platform === 'codearts'
-            ? api.groups.sharedList()
-            : api.qoder.groups.list();
-    loader.then(setPoolGroups).catch(() => {});
-  }, [platform]);
   useEffect(() => {
-    reloadPoolGroups();
     // 平台切换时重置筛选（三实例共享组件，状态按平台语义独立）
-    setGroupFilter([]);
     setAccountFilter([]);
-  }, [platform, reloadPoolGroups]);
-  // 生效 uid 集 = 组筛选成员集 ∩ 账号筛选集（均空 = 不限，null）
+  }, [platform]);
+  // 生效 uid 集 = 账号筛选集（空 = 不限，null）；分组筛选已移除
   const visibleUids = useMemo<Set<string> | null>(() => {
-    let set: Set<string> | null = null;
-    if (groupFilter.length > 0) {
-      set = new Set();
-      for (const g of poolGroups) {
-        if (groupFilter.includes(g.id)) g.uids.forEach((u) => set!.add(u));
-      }
-    }
-    if (accountFilter.length > 0) {
-      const f = new Set(accountFilter);
-      set = set ? new Set([...set].filter((u) => f.has(u))) : f;
-    }
-    return set;
-  }, [poolGroups, groupFilter, accountFilter]);
+    return accountFilter.length > 0 ? new Set(accountFilter) : null;
+  }, [accountFilter]);
   // 有筛选时可见账号 uid 集合（空集 = 筛选结果为空，各面板如实展示零数据）
   const filterByUid = useCallback(
     <T extends { user_id: string }>(arr: T[]): T[] =>
@@ -191,23 +161,12 @@ export default function CreditsDashboard({ platform }: { platform: Platform }) {
     () => (usage ? { ...usage, accounts: filterByUid(usage.accounts) } : usage),
     [usage, filterByUid],
   );
-  // CodeArts 官方源明细行账号过滤（行携带 user_id，随顶部筛选联动；含分组合并 uid）
+  // CodeArts 官方源明细行账号过滤（行携带 user_id，随顶部筛选联动）
   const visibleCodeartsUsageRows = useMemo<CodeartsUsageDailyRow[] | null>(
     () => (codeartsUsageRows ? filterByUid(codeartsUsageRows) : codeartsUsageRows),
     [codeartsUsageRows, filterByUid],
   );
-  // 分组筛选生效 uid 集（仅分组，不含账号筛选；issue #82 问题4-2）
-  const groupUids = useMemo<Set<string> | null>(() => {
-    if (groupFilter.length === 0) return null;
-    const set = new Set<string>();
-    for (const g of poolGroups) {
-      if (groupFilter.includes(g.id)) g.uids.forEach((u) => set.add(u));
-    }
-    return set;
-  }, [poolGroups, groupFilter]);
-  // 账号多选候选（随分组筛选联动：勾选分组后仅列组内账号）。
-  // 审查修复（issue #82 问题4-2）：候选集必须只随分组收窄，不能取已按 accountFilter
-  // 过滤后的 visible* 集合——否则勾选任一账号后其余候选立即从下拉消失，多选无法叠加。
+  // 账号多选候选（分组功能已移除：始终列出平台全部账号）。
   const accountCandidates = useMemo<{ id: string; name: string }[]>(() => {
     const base =
       platform === 'trae'
@@ -217,8 +176,8 @@ export default function CreditsDashboard({ platform }: { platform: Platform }) {
           : platform === 'codearts'
             ? (codeartsCredits?.accounts ?? []).map((a) => ({ id: a.user_id, name: a.name ?? a.user_id }))
             : (qoderCredits?.accounts ?? []).map((a) => ({ id: a.user_id, name: a.name }));
-    return base.filter((a) => a.id && (!groupUids || groupUids.has(a.id)));
-  }, [platform, accounts, wbCredits, qoderCredits, codeartsCredits, groupUids]);
+    return base.filter((a) => a.id);
+  }, [platform, accounts, wbCredits, qoderCredits, codeartsCredits]);
   // 会话明细账号下拉按平台切换（Trae=vault 账号；Buddy/Qoder=积分接口账号清单；
   // Qoder 数据源=网关请求级本地流水，issue #82 问题5）。
   // 跟随顶部分组/账号筛选（shared-groups-tags 合并集成：平台视图内全局生效契约）。
@@ -236,7 +195,7 @@ export default function CreditsDashboard({ platform }: { platform: Platform }) {
             : filterByUid(accounts).map((a) => ({ user_id: a.user_id, name: a.name })),
     [platform, wbCredits, qoderCredits, codeartsCredits, accounts, filterByUid],
   );
-  const filtersActive = groupFilter.length > 0 || accountFilter.length > 0;
+  const filtersActive = accountFilter.length > 0;
 
   // Token 统计 Tab 数据（懒加载：首次切到 Token Tab 才拉取，§3.4 lazy 触发）
   const [tokenStats, setTokenStats] = useState<WbTokenStats | null>(null);
@@ -1047,21 +1006,7 @@ export default function CreditsDashboard({ platform }: { platform: Platform }) {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* 顶部分组/账号筛选（P1 需求②）：平台视图内全局生效 */}
-          <MultiSelectDropdown
-            label="分组"
-            onOpen={reloadPoolGroups}
-            options={poolGroups.map((g) => ({ id: g.id, name: `${g.name} (${g.count})`, color: g.color }))}
-            selected={groupFilter}
-            onChange={(ids) => {
-              setGroupFilter(ids);
-              // 分组变化后账号候选联动收窄；已选账号若不在新候选内则清空账号筛选
-              setAccountFilter((prev) => prev.filter((id) => {
-                if (ids.length === 0) return true;
-                return poolGroups.some((g) => ids.includes(g.id) && g.uids.includes(id));
-              }));
-            }}
-          />
+          {/* 顶部账号筛选：平台视图内全局生效（分组功能已移除） */}
           <MultiSelectDropdown
             label="账号"
             options={accountCandidates}
@@ -1077,11 +1022,11 @@ export default function CreditsDashboard({ platform }: { platform: Platform }) {
             </span>
           )}
           {/* 会话明细 Tab：顶部筛选仅收窄账号候选下拉、不进查询参数（后端 user_id 单值）——
-              此前徽标豁免会话 Tab，用户误以为已按组过滤。明示语义断层（2026-10-12 审查） */}
+              明示语义断层（2026-10-12 审查） */}
           {filtersActive && tab === 'sessions' && (
             <span
               className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
-              title="顶部分组/账号筛选仅收窄会话页的账号候选下拉，不直接过滤查询结果；请使用会话页内的筛选行（时间/账号/模型）过滤"
+              title="顶部账号筛选仅收窄会话页的账号候选下拉，不直接过滤查询结果；请使用会话页内的筛选行（时间/账号/模型）过滤"
             >
               顶部筛选仅收窄账号候选，会话结果按页内筛选过滤
             </span>

@@ -192,7 +192,11 @@ fn resolve_wb_target(
     // F-76④ 长上下文降档：输入粗估超阈值 → flash 档模型。
     // issue #26 白名单感知：降级候选 ∩ 白名单为空则跳过降级（原模型已过端点准入）
     let whitelist = unified_catalog::load_whitelist(&state.data_dir);
-    let in_wl = |m: &str| unified_catalog::whitelist_allows(&whitelist, m);
+    let disabled_models = unified_catalog::load_disabled(&state.data_dir);
+    let in_wl = |m: &str| {
+        unified_catalog::whitelist_allows(&whitelist, m)
+            && !unified_catalog::disabled_rejects(&disabled_models, m)
+    };
     // 审查 #19 对齐 dispatch 口径（issue #239 批次审查补齐）：/v1/responses 在
     // wb 关 + 国际档开时整请求走 buddy-ai 池，双收录模型的降级候选若仅 CN 收录
     // （如 hy4-preview），发往国际上游模型不存在——国际档开启且路由模型双收录时
@@ -1045,6 +1049,11 @@ fn cooldown_key_candidates(state: &ApiSharedState, model: &str) -> Vec<String> {
 /// 白名单为空 = 不限（默认行为零变化）
 fn whitelist_check(state: &ApiSharedState, model: &str, proto: Protocol) -> Option<Response> {
     let list = unified_catalog::load_whitelist(&state.data_dir);
+    let disabled = unified_catalog::load_disabled(&state.data_dir);
+    // 全局禁用优先于白名单与任何别号（含池前缀/后缀剥离后的基名）
+    if unified_catalog::disabled_rejects(&disabled, model) {
+        return Some(model_disabled_error_response(model, proto));
+    }
     if unified_catalog::whitelist_allows(&list, model) {
         return None;
     }
@@ -1054,6 +1063,9 @@ fn whitelist_check(state: &ApiSharedState, model: &str, proto: Protocol) -> Opti
     // 拒绝信息保留用户请求的原始名（显示裸名会让人误以为请求的是另一个模型）
     let bare = super::dispatch::split_pool_prefix(model).map(|(_, bare)| bare);
     if let Some(bare) = bare {
+        if unified_catalog::disabled_rejects(&disabled, &bare) {
+            return Some(model_disabled_error_response(model, proto));
+        }
         if unified_catalog::whitelist_allows(&list, bare) {
             return None;
         }
@@ -1072,11 +1084,23 @@ fn whitelist_check(state: &ApiSharedState, model: &str, proto: Protocol) -> Opti
         wb_model_route::strip_route_suffix(stripped, &cfg).map(|(b, _)| b),
     ];
     for base in bases.into_iter().flatten() {
+        if unified_catalog::disabled_rejects(&disabled, &base) {
+            return Some(model_disabled_error_response(model, proto));
+        }
         if unified_catalog::whitelist_allows(&list, &base) {
             return None;
         }
     }
     Some(whitelist_error_response(model, proto))
+}
+
+/// 全局禁用模型拒绝响应（与白名单同协议格式：OpenAI 侧 model_not_found / Anthropic 侧 not_found_error）
+fn model_disabled_error_response(model: &str, proto: Protocol) -> Response {
+    let msg = format!("model {model} is disabled by the administrator");
+    match proto {
+        Protocol::Anthropic => anthropic_error(StatusCode::NOT_FOUND, "not_found_error", &msg),
+        _ => openai_error(StatusCode::NOT_FOUND, "model_not_found", &msg),
+    }
 }
 
 /// 白名单拒绝响应壳（独立纯函数便于单测错误格式）

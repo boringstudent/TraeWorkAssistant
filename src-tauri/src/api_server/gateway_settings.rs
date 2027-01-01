@@ -12,7 +12,7 @@ use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GatewaySettings {
-    /// 网关监听端口（默认 7864，与既有约定一致）
+    /// 网关监听端口（默认 7865，与既有约定一致）
     #[serde(default = "default_port")]
     pub port: u16,
     /// 网关监听地址（审查 P1-2）：默认 127.0.0.1 环回——个人助手场景默认不对外暴露。
@@ -31,7 +31,7 @@ pub struct GatewaySettings {
 }
 
 fn default_port() -> u16 {
-    7864
+    7865
 }
 
 fn default_host() -> String {
@@ -183,12 +183,12 @@ mod tests {
         assert_eq!(load(&f.dir).port, 9000);
     }
 
-    /// 无旧配置 → 默认值（7864 / deepseek-v4-flash），同样落盘
+    /// 无旧配置 → 默认值（7865 / deepseek-v4-flash），同样落盘
     #[test]
     fn t02_defaults_when_no_legacy() {
         let f = fixture(None);
         let s = load(&f.dir);
-        assert_eq!(s.port, 7864);
+        assert_eq!(s.port, 7865);
         assert_eq!(s.default_model, "deepseek-v4-flash");
         assert!(crate::store::db(&f.dir).kv_get_raw("api_gateway_settings").is_some());
     }

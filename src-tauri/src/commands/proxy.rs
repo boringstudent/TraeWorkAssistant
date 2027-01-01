@@ -603,7 +603,7 @@ fn apply_proxy(enable: bool, server: &str, override_: &str) -> Result<(), String
         run_reg(key, "ProxyServer", "REG_SZ", server)?;
         // ProxyOverride 一律原样写回：还原路径（proxy_stop/看门狗）必须保留捕获到的
         // 用户原值（含空值），否则会把用户原本为空的排除列表改写成默认白名单。
-        // 「空串填默认白名单（localhost 绕过代理、直连 127.0.0.1:7864 API 服务）」
+        // 「空串填默认白名单（localhost 绕过代理、直连 127.0.0.1:7865 API 服务）」
         // 仅在 set_win_proxy 首次设置路径由调用方显式传入。
         run_reg(key, "ProxyOverride", "REG_SZ", override_)?;
     }

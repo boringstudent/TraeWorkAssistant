@@ -27,19 +27,17 @@ import { Badge, EmptyState, Modal } from '../../components/ui';
 import { api } from '../../lib/tauri';
 import { runBatch } from '../../lib/batch';
 import { cn } from '../../lib/cn';
-import { GroupSelect } from '../accounts/GroupSelect';
-import { GroupsModal, computePoolBadges } from '../accounts/GroupsModal';
 import { AccountTagsEditModal, TagsModal } from '../accounts/TagsModal';
 import { TagChips } from '../accounts/TagSelect';
 import { useAppStore } from '../../store';
-import type { CodeartsAccountView, CodeartsCheckinRecord, CodeartsImportPreview, GroupView, TagView } from '../../types';
+import type { CodeartsAccountView, CodeartsCheckinRecord, CodeartsImportPreview, TagView } from '../../types';
 import { listen } from '@tauri-apps/api/event';
 
 /**
  * codearts-accounts 账号管理：账号列表 + AK/SK 手工录入 + 华为云 OAuth 登录
- * （PKCE+DPoP，系统浏览器授权不抢占窗口）+ 改名/备注/分组 + 今日签到状态列
+ * （PKCE+DPoP，系统浏览器授权不抢占窗口）+ 改名/备注 + 今日签到状态列
  * + 标签管理（各池共享）+ 帮助 / 导出账号（含明文凭据，强确认）/ 导入账号（预览勾选）
- * / 分组管理。
+ * （分组功能已移除）。
  */
 type ConfirmTarget = { kind: 'remove'; account: CodeartsAccountView } | null;
 
@@ -71,14 +69,12 @@ const fmtCredExpiry = (ts: number): string => {
 export default function CodeArtsAccounts() {
   const pushToast = useAppStore((s) => s.pushToast);
   const [accounts, setAccounts] = useState<CodeartsAccountView[]>([]);
-  const [groups, setGroups] = useState<GroupView[]>([]);
   const [loading, setLoading] = useState(true);
   // AK/SK 录入弹框（SK 等同密码，关闭即清空残留）
   const [showImport, setShowImport] = useState(false);
   const [impName, setImpName] = useState('');
   const [impAk, setImpAk] = useState('');
   const [impSk, setImpSk] = useState('');
-  const [impGroup, setImpGroup] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   // 华为云 OAuth 登录（进度弹框 + 手动访问授权页兜底）
   const [oauthRunning, setOauthRunning] = useState(false);
@@ -88,21 +84,16 @@ export default function CodeArtsAccounts() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteCode, setPasteCode] = useState('');
   const [pasteBusy, setPasteBusy] = useState(false);
-  // 编辑弹框（改名/备注/分组）
+  // 编辑弹框（改名/备注）
   const [editing, setEditing] = useState<CodeartsAccountView | null>(null);
   const [editName, setEditName] = useState('');
   const [editNote, setEditNote] = useState('');
-  const [editGroup, setEditGroup] = useState<string | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   // 破坏性操作确认（禁 window.confirm）
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  // 帮助 / 分组管理
+  // 帮助
   const [helpOpen, setHelpOpen] = useState(false);
-  const [groupOpen, setGroupOpen] = useState(false);
-  const [poolBadges, setPoolBadges] = useState<Record<string, string[]>>({});
-  // 分组筛选：'all' | 'ungrouped' | group_id
-  const [filter, setFilter] = useState('all');
   // 导出（含明文 AK/SK，必须先强确认）/ 导入（预览 + 勾选）
   const [exportConfirming, setExportConfirming] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -125,22 +116,14 @@ export default function CodeArtsAccounts() {
   // 手动凭证续期运行态（issue #236）
   const [renewing, setRenewing] = useState(false);
 
-  // 按分组筛选后的账号（'all' / 'ungrouped' / 具体 group_id）
-  const filtered = accounts.filter((a) =>
-    filter === 'all' ? true : filter === 'ungrouped' ? !a.group_id : a.group_id === filter,
-  );
+  // 分组功能已移除：展示全部账号
+  const filtered = accounts;
   const selectedAccounts = useMemo(
     () => accounts.filter((a) => selectedIds.has(a.id)),
     [accounts, selectedIds],
   );
   const allVisibleSelected =
     filtered.length > 0 && filtered.every((a) => selectedIds.has(a.id));
-
-  // 切筛选/分组时清空选中，避免对不可见账号执行批量操作
-  const changeFilter = (next: string) => {
-    setFilter(next);
-    setSelectedIds(new Set());
-  };
 
   const toggleSelection = (id: string) => {
     setSelectedIds((prev) => {
@@ -195,9 +178,8 @@ export default function CodeArtsAccounts() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [accs, gs, today] = await Promise.all([
+      const [accs, today] = await Promise.all([
         api.codearts.accountsList(),
-        api.groups.sharedList().catch(() => [] as GroupView[]),
         // 今日签到结果：按账号去重取优先级最高状态（success > already > fail）
         api.codearts
           .checkinResults(1)
@@ -205,7 +187,6 @@ export default function CodeArtsAccounts() {
           .catch(() => new Map<string, CodeartsCheckinRecord>()),
       ]);
       setAccounts(accs);
-      setGroups(gs);
       setTodayStatus(today);
     } catch (err) {
       pushToast('error', `读取账号失败：${String(err)}`);
@@ -337,7 +318,8 @@ export default function CodeArtsAccounts() {
     }
     setImporting(true);
     try {
-      const v = await api.codearts.accountImportAkSk(impName.trim() || undefined, ak, sk, impGroup);
+    // 分组功能已移除：新录入账号不携带分组
+    const v = await api.codearts.accountImportAkSk(impName.trim() || undefined, ak, sk, null);
       pushToast('success', `账号已导入：${v.name || v.id}`);
       closeImport();
       void refresh();
@@ -354,21 +336,20 @@ export default function CodeArtsAccounts() {
     setImpName('');
     setImpAk('');
     setImpSk('');
-    setImpGroup(null);
   };
 
   const openEdit = (a: CodeartsAccountView) => {
     setEditing(a);
     setEditName(a.name || '');
     setEditNote(a.note || '');
-    setEditGroup(a.group_id);
   };
 
   const saveEdit = async () => {
     if (!editing || editBusy) return;
     setEditBusy(true);
     try {
-      await api.codearts.accountSave(editing.id, editName.trim() || undefined, editNote, editGroup);
+      // 分组功能已移除：保存时清空历史分组归属
+      await api.codearts.accountSave(editing.id, editName.trim() || undefined, editNote, null);
       pushToast('success', '已保存');
       setEditing(null);
       void refresh();
@@ -527,9 +508,7 @@ export default function CodeArtsAccounts() {
         : '';
       pushToast(
         'success',
-        `导入完成：新增 ${report.added} 个账号，跳过 ${report.skipped} 个${skippedTail}${
-          report.groups_added ? `，新增分组 ${report.groups_added} 个` : ''
-        }`,
+        `导入完成：新增 ${report.added} 个账号，跳过 ${report.skipped} 个${skippedTail}`,
       );
       setImportPreviewData(null);
       setImportContent('');
@@ -545,7 +524,7 @@ export default function CodeArtsAccounts() {
     <div className="animate-fade-in">
       <PageHeader
         title="CodeArts · 账号管理"
-        desc="华为云 OAuth 登录 / AK/SK 手工录入 · 改名/备注/分组/标签 · 今日签到状态"
+        desc="华为云 OAuth 登录 / AK/SK 手工录入 · 改名/备注/标签 · 今日签到状态"
         leftExtra={
           <button
             onClick={() => setHelpOpen(true)}
@@ -603,17 +582,6 @@ export default function CodeArtsAccounts() {
               {fileImporting ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}{' '}
               导入账号
             </button>
-            <button
-              className="btn-outline"
-              onClick={() => {
-                setGroupOpen(true);
-                // 池来源徽标：共享分组各池成员并集按前缀统计
-                setPoolBadges(computePoolBadges(groups));
-              }}
-              title="管理账号分组（各池共享）"
-            >
-              <Tags size={15} /> 分组管理
-            </button>
           </>
         }
       />
@@ -634,33 +602,6 @@ export default function CodeArtsAccounts() {
         )
       ) : (
         <>
-          {/* 分组筛选（对齐 Trae 账号管理：全部 / 未分组 / 各分组） */}
-          <div className="mb-3 mt-5 flex flex-wrap items-center gap-2 text-sm">
-            <button
-              onClick={() => changeFilter('all')}
-              className={`chip border ${filter === 'all' ? 'border-brand-500 text-brand-600' : 'border-slate-300 text-slate-500'}`}
-            >
-              全部 ({accounts.length})
-            </button>
-            <button
-              onClick={() => changeFilter('ungrouped')}
-              className={`chip border ${filter === 'ungrouped' ? 'border-brand-500 text-brand-600' : 'border-slate-300 text-slate-500'}`}
-            >
-              未分组 ({accounts.filter((a) => !a.group_id).length})
-            </button>
-            {groups.map((g) => (
-              <button
-                key={g.id}
-                onClick={() => changeFilter(g.id)}
-                className={`chip border ${filter === g.id ? 'border-brand-500 text-brand-600' : 'border-slate-300 text-slate-500'}`}
-                style={{ borderColor: filter === g.id ? g.color : undefined }}
-              >
-                <span className="inline-block h-2 w-2 rounded-full" style={{ background: g.color }} />
-                {g.name} ({accounts.filter((a) => a.group_id === g.id).length})
-              </button>
-            ))}
-          </div>
-
           <AccountSelectionBar
             selectedCount={selectedAccounts.length}
             visibleCount={filtered.length}
@@ -681,8 +622,8 @@ export default function CodeArtsAccounts() {
               <div className="p-6">
                 <EmptyState
                   icon={<Users size={26} />}
-                  title={filter === 'all' ? '暂无 CodeArts 账号' : '此分组下没有账号'}
-                  hint="可通过右上角「OAuth 登录」「录入 AK/SK」添加，或调整分组筛选。"
+                  title="暂无 CodeArts 账号"
+                  hint="可通过右上角「OAuth 登录」「录入 AK/SK」添加。"
                 />
               </div>
             ) : (
@@ -700,7 +641,6 @@ export default function CodeArtsAccounts() {
                 </th>
                 <th scope="col" className="px-4 py-2 text-left">账号</th>
                 <th scope="col" className="px-4 py-2 text-left">AK</th>
-                <th scope="col" className="px-4 py-2 text-left">分组</th>
                 <th scope="col" className="px-4 py-2 text-left">标签</th>
                 <th scope="col" className="px-4 py-2 text-left">凭证</th>
                 <th scope="col" className="px-4 py-2 text-left">今日签到状态</th>
@@ -725,23 +665,6 @@ export default function CodeArtsAccounts() {
                     <div className="text-xs text-slate-400">{[a.id, a.note].filter(Boolean).join(' · ')}</div>
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{a.ak_masked || '—'}</td>
-                  <td className="px-4 py-3">
-                    <GroupSelect
-                      value={a.group_id}
-                      groups={groups}
-                      onChange={(gid) => {
-                        void api.codearts
-                          .accountSave(a.id, undefined, undefined, gid)
-                          .then(() => {
-                            setAccounts((prev) =>
-                              prev.map((x) => (x.id === a.id ? { ...x, group_id: gid ?? '' } : x)),
-                            );
-                            pushToast('success', '分组已调整');
-                          })
-                          .catch((err) => pushToast('error', `分组调整失败：${String(err)}`));
-                      }}
-                    />
-                  </td>
                   <td className="px-4 py-3">
                     <TagChips
                       tagIds={tagMap[a.id]}
@@ -900,12 +823,6 @@ export default function CodeArtsAccounts() {
               autoComplete="off"
             />
           </label>
-          <label className="block">
-            <span className="text-xs text-slate-500">分组（可选）</span>
-            <div className="mt-1">
-              <GroupSelect value={impGroup} groups={groups} onChange={setImpGroup} />
-            </div>
-          </label>
         </div>
       </Modal>
 
@@ -941,12 +858,6 @@ export default function CodeArtsAccounts() {
               value={editNote}
               onChange={(e) => setEditNote(e.target.value)}
             />
-          </label>
-          <label className="block">
-            <span className="text-xs text-slate-500">分组</span>
-            <div className="mt-1">
-              <GroupSelect value={editGroup} groups={groups} onChange={setEditGroup} />
-            </div>
           </label>
         </div>
       </Modal>
@@ -1043,11 +954,6 @@ export default function CodeArtsAccounts() {
                 共 {importPreviewData.total} 个账号，已在账号池{' '}
                 {importPreviewData.accounts.filter((a) => a.exists).length} 个
               </span>
-              {importPreviewData.new_groups.length > 0 && (
-                <span className="text-violet-600 dark:text-violet-300">
-                  将新增分组：{importPreviewData.new_groups.map((g) => g.name).join('、')}
-                </span>
-              )}
               <button
                 onClick={() =>
                   setImportSelected(
@@ -1097,54 +1003,6 @@ export default function CodeArtsAccounts() {
         )}
       </Modal>
 
-      {/* 分组管理（各池共享分组） */}
-      <GroupsModal
-        open={groupOpen}
-        onClose={() => setGroupOpen(false)}
-        groups={groups}
-        poolBadges={poolBadges}
-        onCreate={async (name, color) => {
-          try {
-            await api.groups.sharedCreate(name, color);
-            await refresh();
-            pushToast('success', `分组「${name}」已创建`);
-          } catch (err) {
-            pushToast('error', `创建分组失败：${String(err)}`);
-            throw err;
-          }
-        }}
-        onRename={async (id, name) => {
-          try {
-            await api.groups.sharedUpdate(id, { name });
-            await refresh();
-            pushToast('success', `分组已重命名为「${name}」`);
-          } catch (err) {
-            pushToast('error', `重命名分组失败：${String(err)}`);
-            throw err;
-          }
-        }}
-        onRecolor={async (id, color) => {
-          try {
-            await api.groups.sharedUpdate(id, { color });
-            await refresh();
-            pushToast('success', '分组颜色已更新');
-          } catch (err) {
-            pushToast('error', `修改分组颜色失败：${String(err)}`);
-            throw err;
-          }
-        }}
-        onDelete={async (id) => {
-          try {
-            await api.groups.sharedRemove(id);
-            await refresh();
-            pushToast('info', '分组已删除，原成员已回落为未分组');
-          } catch (err) {
-            pushToast('error', `删除分组失败：${String(err)}`);
-            throw err;
-          }
-        }}
-      />
-
       {/* 使用帮助 */}
       <Modal
         open={helpOpen}
@@ -1172,11 +1030,10 @@ export default function CodeArtsAccounts() {
 
           <section className="rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
             <h3 className="mb-1 flex items-center gap-1.5 font-semibold">
-              <Pencil size={15} className="text-amber-500" /> 编辑与分组
+              <Pencil size={15} className="text-amber-500" /> 编辑与备注
             </h3>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
-              账号行的「编辑」可改名称与备注；「分组」下拉可直接调整归属。分组为各池共享定义，
-              点「分组管理」可新建/重命名/改色/删除，删除后组内账号自动回落为「未分组」。
+              账号行的「编辑」可改名称与备注（分组功能已移除，账号不再维护分组归属）。
             </p>
           </section>
 
@@ -1198,7 +1055,7 @@ export default function CodeArtsAccounts() {
             <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
               「导入账号」读取导出的 JSON，先展示预览（已存在 / 可导入 / 无凭据）并默认勾选
               未在池中且有凭据的账号，确认后按勾选导入。去重按账号 id：AK/SK 账号天然幂等，
-              OAuth 账号沿用文件中的 id；文件中引用的分组会一并合并，未知分组则回落为未分组。
+              OAuth 账号沿用文件中的 id；导入时忽略文件中的分组信息。
             </p>
           </section>
 

@@ -13,7 +13,7 @@ import { copyText } from '../../lib/clipboard';
 import { useAppStore } from '../../store';
 import { maskApiKey, fmtTokens } from '../../lib/format';
 import { isPoolVisible } from '../../lib/appVisibility';
-import type { ApiKeyEntry, CustomModel, GroupView, PoolStatus, TagView, UsageDayView } from '../../types';
+import type { ApiKeyEntry, CustomModel, PoolStatus, TagView, UsageDayView } from '../../types';
 
 /** issue #30 混合白名单：候选账号平台标记；custom = 自定义上游池（issue #269：
  *  候选条目为自定义上游 cm.id，非账号 uid——后端 custom_lb 按 cm.id 过滤白名单） */
@@ -68,10 +68,8 @@ export default function ApiKeysManager({
   const [editAllowed, setEditAllowed] = useState<Set<string>>(new Set());
   const [editMode, setEditMode] = useState('expire_first');
   const [editDedicated, setEditDedicated] = useState('');
-  // 共享分组/标签绑定（P2 需求④，D4/D5）：运行时实时展开 + 组∩标签交集
-  const [editGroups, setEditGroups] = useState<Set<string>>(new Set());
+  // 共享标签绑定（分组功能已移除）：运行时实时展开
   const [editTags, setEditTags] = useState<Set<string>>(new Set());
-  const [sharedGroups, setSharedGroups] = useState<GroupView[]>([]);
   const [sharedTags, setSharedTags] = useState<TagView[]>([]);
   // 覆盖账号数预览（实时展开计算；total=0 强提示）
   const [orgPreview, setOrgPreview] = useState<Record<string, number> | null>(null);
@@ -251,15 +249,10 @@ export default function ApiKeysManager({
     setEditDedicated(norm(k.dedicated_account || ''));
     setEditBindPool(k.bind_pool || '');
     setEditBindStrict(!!k.bind_pool_strict);
-    setEditGroups(new Set(k.allowed_groups ?? []));
     setEditTags(new Set(k.allowed_tags ?? []));
-    // 共享分组/标签候选（全局一份；含各池成员计数）
+    // 共享标签候选（全局一份；含各池成员计数）；分组功能已移除
     // F3（审查修复清单 v1.4.9）：弹框候选列表加载失败不再静默吞掉——区域空白
     // 无解释会让用户以为无分组/标签可选，明示失败并引导重开弹框重试
-    api.groups
-      .sharedList()
-      .then(setSharedGroups)
-      .catch(() => toast('error', '分组候选加载失败：请关闭弹框后重新打开重试'));
     api.tags
       .list()
       .then(setSharedTags)
@@ -327,7 +320,8 @@ export default function ApiKeysManager({
               editMode === 'dedicated' ? (dedicatedChanged ? editDedicated : editOrigRef.current.dedicated) : '',
             bind_pool: editBindPool,
             bind_pool_strict: editBindPool !== '' && editBindStrict,
-            allowed_groups: [...editGroups],
+            // 分组功能已移除：保存时清空历史分组绑定
+            allowed_groups: [],
             allowed_tags: [...editTags],
           }
         : k,
@@ -336,14 +330,14 @@ export default function ApiKeysManager({
     setEditKey(null);
   };
 
-  // 覆盖账号数实时预览（D4/D5）：effective = 精确白名单 ∪ (组 ∩ 标签)；组/标签
-  // 均未勾选时不显示。后端 org_index 实时展开，成员变化即时生效
-  // 列表行批量预览：仅对配置了组/标签的 key 调用（一次批量，避免 N 次 invoke）
+  // 覆盖账号数实时预览：effective = 精确白名单 ∪ 标签；标签未勾选时不显示。
+  // 后端 org_index 实时展开，成员变化即时生效
+  // 列表行批量预览：仅对配置了标签的 key 调用（一次批量，避免 N 次 invoke）
   // F4：失败置错误态（行内显示 -- + 点击重试），不再永久停留 '…' 占位
   const [listPreviewError, setListPreviewError] = useState(false);
   const [listPreviewTick, setListPreviewTick] = useState(0);
   useEffect(() => {
-    const bound = apiKeys.filter((k) => (k.allowed_groups?.length ?? 0) > 0 || (k.allowed_tags?.length ?? 0) > 0);
+    const bound = apiKeys.filter((k) => (k.allowed_tags?.length ?? 0) > 0);
     if (bound.length === 0) {
       setListOrgPreview({});
       setListPreviewError(false);
@@ -373,14 +367,14 @@ export default function ApiKeysManager({
       setOrgPreview(null);
       return;
     }
-    if (editGroups.size === 0 && editTags.size === 0) {
+    if (editTags.size === 0) {
       setOrgPreview(null);
       return;
     }
     const entry: ApiKeyEntry = {
       ...editKey,
       allowed_accounts: [...editAllowed],
-      allowed_groups: [...editGroups],
+      allowed_groups: [],
       allowed_tags: [...editTags],
     };
     let cancelled = false;
@@ -395,7 +389,7 @@ export default function ApiKeysManager({
     return () => {
       cancelled = true;
     };
-  }, [editKey, editGroups, editTags, editAllowed]);
+  }, [editKey, editTags, editAllowed]);
 
   const updateKeyLimit = (id: string, limit: number, revert?: () => void) => {
     const v = Math.max(0, Math.floor(limit) || 0);
@@ -876,7 +870,7 @@ export default function ApiKeysManager({
                         </span>
                       )}
                       {/* P2 文档补齐：key 列表展示组/标签覆盖账号数预览（实时展开计算） */}
-                      {((k.allowed_groups?.length ?? 0) > 0 || (k.allowed_tags?.length ?? 0) > 0) && (
+                      {(k.allowed_tags?.length ?? 0) > 0 && (
                         listPreviewError ? (
                           // F4：预览失败显示 -- 并提供点击重试（tick 自增重拉），不停留 '…'
                           <button
@@ -1121,42 +1115,12 @@ export default function ApiKeysManager({
               )}
             </div>
           </div>
-          {/* 共享分组/标签绑定（P2 需求④，D5 交集语义）：绑定组织维度而非具体账号，
-              分组成员变化无需改 Key 即时生效；与上方精确白名单取并集 */}
+          {/* 共享标签绑定（分组功能已移除）：与上方精确白名单取并集 */}
           <p className="text-xs text-slate-400">
-            精确白名单与分组/标签为「或」关系：账号只要命中其一即可被调度
-            （生效范围 = 精确白名单 ∪ 组∩标签展开）。不勾选分组/标签 = 不启用该维度。
+            精确白名单与标签为「或」关系：账号只要命中其一即可被调度
+            （生效范围 = 精确白名单 ∪ 标签展开）。不勾选标签 = 不启用该维度。
           </p>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="mb-1.5 text-xs font-medium text-slate-500">
-                分组
-                <span className="ml-1 font-normal text-slate-400">（不勾选 = 不限）</span>
-              </div>
-              <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2 dark:border-zinc-700">
-                {sharedGroups.length === 0 ? (
-                  <div className="py-1 text-center text-xs text-slate-400">暂无共享分组</div>
-                ) : (
-                  sharedGroups.map((g) => (
-                    <label key={g.id} className="flex items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={editGroups.has(g.id)}
-                        onChange={() => {
-                          const next = new Set(editGroups);
-                          if (next.has(g.id)) next.delete(g.id);
-                          else next.add(g.id);
-                          setEditGroups(next);
-                        }}
-                      />
-                      <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: g.color }} />
-                      <span className="truncate">{g.name}</span>
-                      <span className="ml-auto text-slate-400">{g.count}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-            </div>
+          <div>
             <div>
               <div className="mb-1.5 text-xs font-medium text-slate-500">
                 标签
@@ -1187,11 +1151,6 @@ export default function ApiKeysManager({
               </div>
             </div>
           </div>
-          {editGroups.size > 0 && editTags.size > 0 && (
-            <p className="text-xs text-sky-500">
-              分组与标签同时勾选时，取「既属于所选分组、又带有所选标签」的账号（交集）。
-            </p>
-          )}
           {orgPreview && (
             <p className={`text-xs ${orgPreview.total === 0 ? 'font-medium text-rose-500' : 'text-slate-400'}`}>
               覆盖账号数（实时展开）：{orgPreview.total}
@@ -1201,17 +1160,17 @@ export default function ApiKeysManager({
               {orgPreview.qoder ? ` · Qoder ${orgPreview.qoder}` : ''}
               {orgPreview.codearts ? ` · CodeArts ${orgPreview.codearts}` : ''}
               {orgPreview.custom ? ` · 自定义 ${orgPreview.custom}` : ''}
-              {orgPreview.total === 0 && ' ⚠ 展开为空集：该 Key 将无任何可取号账号，请调整分组/标签组合'}
+              {orgPreview.total === 0 && ' ⚠ 展开为空集：该 Key 将无任何可取号账号，请调整标签组合'}
             </p>
           )}
-          {/* issue #269 审查问题4：绑定 custom 池 + 组/标签约束时，组/标签展开只含
-              账号池账号（org_index 索引五池账号，自定义上游 cm.id 不在分组/标签体系），
+          {/* issue #269 审查问题4：绑定 custom 池 + 标签约束时，标签展开只含
+              账号池账号（org_index 索引五池账号，自定义上游 cm.id 不在标签体系），
               custom 池实际被排除——总数含 custom 白名单条目但展开不含，UI 明示琥珀色
               警告防「覆盖 N 账号非零但 custom 实际取不到」误导（回退按绑定序兜底） */}
-          {editBindPool === 'custom' && (editGroups.size > 0 || editTags.size > 0) && (
+          {editBindPool === 'custom' && editTags.size > 0 && (
             <p className="text-xs text-amber-500">
-              ⚠ 当前绑定了自定义上游池且勾选了分组/标签：分组/标签展开仅覆盖五池账号，
-              custom 池实际被排除（取号将回退按绑定序兜底）。如需 custom 池可取号，请勿勾选分组/标签，
+              ⚠ 当前绑定了自定义上游池且勾选了标签：标签展开仅覆盖五池账号，
+              custom 池实际被排除（取号将回退按绑定序兜底）。如需 custom 池可取号，请勿勾选标签，
               或改用上方精确白名单勾选自定义上游条目。
             </p>
           )}

@@ -87,11 +87,11 @@ export function BuddyAiHelpModal({ open, onClose }: { open: boolean; onClose: ()
 
         <section className="rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
           <h3 className="mb-1 flex items-center gap-1.5 font-semibold">
-            <FolderCog size={15} className="text-amber-500" /> 分组与标签
+            <FolderCog size={15} className="text-amber-500" /> 标签
           </h3>
           <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
-            「分组管理」可新建 / 重命名 / 换色 / 删除分组（删除后组内账号回落「未分组」）；「标签管理」为三池共享标签体系，行内
-            chips 点击即可编辑账号标签。分组同时供「资源调度」页与 API Key 绑定使用。
+            「标签管理」为三池共享标签体系，行内 chips 点击即可编辑账号标签；标签同时供「资源调度」页与 API Key 绑定使用。
+            （分组功能已移除。）
           </p>
         </section>
 

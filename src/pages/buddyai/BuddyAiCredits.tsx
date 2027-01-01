@@ -24,7 +24,6 @@ import type {
   BuddyAiAccountView,
   BuddyAiTokenStats,
   BuddyAiUsageOfficialAll,
-  GroupView,
   UsageDayView,
   UsageSessionsResult,
   WbCheckinRecord,
@@ -176,9 +175,7 @@ export default function BuddyAiCredits() {
   const [sessModels, setSessModels] = useState<string[]>([]);
   // 落地缓存重查键：积分同步/官网聚合刷新完成后 +1
   const [sessReload, setSessReload] = useState(0);
-  // 全局筛选（对齐国内看板顶部分组/账号筛选：多选下拉，联动 KPI 卡 / 包明细 / 明细表）
-  const [groups, setGroups] = useState<GroupView[]>([]);
-  const [groupFilter, setGroupFilter] = useState<string[]>([]);
+  // 全局筛选（分组功能已移除：仅保留账号筛选，联动 KPI 卡 / 包明细 / 明细表）
   const [acctFilter, setAcctFilter] = useState<string[]>([]);
   // Tab 布局（对齐国内 Dashboard：积分 / Token / 到期 / 请求明细）
   const [tab, setTab] = useState<'credits' | 'tokens' | 'expiry' | 'sessions'>('credits');
@@ -202,7 +199,7 @@ export default function BuddyAiCredits() {
     setLoading(true);
     try {
       // 主数据 accountsList 失败仅局部报错，不丢弃其余四路已成功的数据（对齐各路独立容错）
-      const [accs, recs, usg, hist, gs] = await Promise.all([
+      const [accs, recs, usg, hist] = await Promise.all([
         api.buddyai.accountsList().catch((err) => {
           pushToast('error', `账号列表读取失败：${String(err).slice(0, 120)}`);
           return null as BuddyAiAccountView[] | null;
@@ -210,14 +207,12 @@ export default function BuddyAiCredits() {
         api.buddyai.checkinResults(90).catch(() => [] as WbCheckinRecord[]),
         api.apiServer.buddyAiUsageStats(90).catch(() => [] as UsageDayView[]),
         api.buddyai.creditsHistory(90).catch(() => [] as CreditSnap[]),
-        api.groups.sharedList().catch(() => [] as GroupView[]),
       ]);
       // 写权版本门控（复审 No.1）：仅比已落盘版本更新的请求允许写数据并推进版本
       if (seq > dataSeqRef.current) {
         dataSeqRef.current = seq;
         if (accs) setAccounts(accs);
         setRecords(recs);
-        setGroups(gs);
         setUsage(usg);
         setHistory(hist);
       }
@@ -291,19 +286,10 @@ export default function BuddyAiCredits() {
   };
 
   const list = accounts ?? [];
-  // 全局筛选（国内看板同款多选语义：分组 → 账号级联，联动下方 KPI / 包明细 / 明细表；
-  // 生效集 = 组筛选 ∩ 账号筛选，均空 = 不限）
-  const groupFiltered = useMemo(() => {
-    if (groupFilter.length === 0) return list;
-    return list.filter(
-      (a) =>
-        (groupFilter.includes('__ungrouped__') && !a.group_id) ||
-        (a.group_id != null && groupFilter.includes(a.group_id)),
-    );
-  }, [list, groupFilter]);
+  // 全局筛选（分组功能已移除：仅按账号筛选，空 = 不限）
   const listF = useMemo(
-    () => (acctFilter.length === 0 ? groupFiltered : groupFiltered.filter((a) => acctFilter.includes(a.id))),
-    [groupFiltered, acctFilter],
+    () => (acctFilter.length === 0 ? list : list.filter((a) => acctFilter.includes(a.id))),
+    [list, acctFilter],
   );
   const withBalance = listF.filter((a) => a.credits_balance != null);
   const total = withBalance.reduce((s, a) => s + (a.credits_balance ?? 0), 0);
@@ -317,7 +303,7 @@ export default function BuddyAiCredits() {
     () =>
       records
         .filter((r) => r.date === today && r.status === 'success')
-        // 随分组/账号筛选联动（对齐国内「筛选作用于 KPI」口径）
+        // 随账号筛选联动（筛选作用于 KPI 口径）
         .filter((r) => listF.some((a) => a.id === r.user_id))
         .reduce((s, r) => s + (r.reward ?? 0), 0),
     [records, today, listF],
@@ -432,14 +418,14 @@ export default function BuddyAiCredits() {
   // ── 本地源序列（对齐国内 Buddy：快照 earned 获得 + 逐账号余额差分消耗）──
   // 账号筛选生效时快照行 accounts 同步收窄（earned 无账号维度，过滤态回退打卡口径）
   const filteredHistory = useMemo(() => {
-    if (acctFilter.length === 0 && groupFilter.length === 0) return history;
+    if (acctFilter.length === 0) return history;
     const ids = new Set(listF.map((a) => a.id));
     return history.map((s) => ({ ...s, accounts: s.accounts.filter((x) => ids.has(x.id)) }));
-  }, [history, acctFilter, groupFilter, listF]);
+  }, [history, acctFilter, listF]);
   const hasSnapEarned = useMemo(() => filteredHistory.some((s) => s.earned != null), [filteredHistory]);
   const localEarned = useMemo(() => {
     // 无筛选且快照含 earned → 快照口径；否则回退打卡 reward 按当前筛选账号过滤
-    if (hasSnapEarned && acctFilter.length === 0 && groupFilter.length === 0) {
+    if (hasSnapEarned && acctFilter.length === 0) {
       const m = new Map<string, number>();
       for (const s of filteredHistory) {
         if (s.earned != null && s.earned > 0) m.set(s.date, (m.get(s.date) ?? 0) + s.earned);
@@ -454,7 +440,7 @@ export default function BuddyAiCredits() {
       }
     }
     return m;
-  }, [filteredHistory, hasSnapEarned, acctFilter, groupFilter, listF, records]);
+  }, [filteredHistory, hasSnapEarned, acctFilter, listF, records]);
   const localSpent = useMemo(() => {
     // 逐账号余额日差分（负差 = 消耗）；首日无前值不计（对齐国内快照差分口径）
     const m = new Map<string, number>();
@@ -739,28 +725,17 @@ export default function BuddyAiCredits() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* 分组/账号多选下拉（对齐国内 Dashboard MultiSelectDropdown：chips 触发 + 面板勾选；
-              账号候选随分组筛选联动） */}
-          <MultiSelectDropdown
-            label="分组筛选"
-            options={[
-              { id: '__ungrouped__', name: '未分组' },
-              ...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })),
-            ]}
-            selected={groupFilter}
-            onChange={setGroupFilter}
-          />
+          {/* 账号多选下拉（分组功能已移除） */}
           <MultiSelectDropdown
             label="账号筛选"
-            options={groupFiltered.map((a) => ({ id: a.id, name: a.nickname || a.id }))}
+            options={list.map((a) => ({ id: a.id, name: a.nickname || a.id }))}
             selected={acctFilter}
             onChange={setAcctFilter}
           />
-          {acctFilter.length > 0 || groupFilter.length > 0 ? (
+          {acctFilter.length > 0 ? (
             <button
               className="btn-ghost text-xs text-slate-400"
               onClick={() => {
-                setGroupFilter([]);
                 setAcctFilter([]);
               }}
             >

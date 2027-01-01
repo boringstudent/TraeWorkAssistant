@@ -4,13 +4,13 @@ use std::sync::{Arc, Mutex};
 use crate::models::Settings;
 
 /// 应用数据目录名（品牌 ai-work-assistant）
-pub const DATA_DIR_NAME: &str = "AIWorkAssistant";
+pub const DATA_DIR_NAME: &str = "AIWorkAssistantFork";
 /// 旧版数据目录名（品牌迁移前为 Trae Work Assistant），启动时自动迁移到新版目录
 pub const LEGACY_DATA_DIR_NAME: &str = "TraeWorkAssistant";
 /// 旧版 bundle identifier（品牌迁移前），其 WebView2 数据目录同样需要迁移
 pub const LEGACY_IDENTIFIER: &str = "com.traework.assistant";
 /// 新版 bundle identifier
-pub const IDENTIFIER: &str = "com.aiwork.assistant";
+pub const IDENTIFIER: &str = "com.aiwork.assistant.fork";
 
 /// 品牌迁移：老版本遗留目录**复制**到新目录（旧目录原地保留，老应用可继续使用，两版可并存）。
 /// 覆盖两处：

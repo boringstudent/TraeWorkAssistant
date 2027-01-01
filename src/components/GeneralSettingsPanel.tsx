@@ -731,62 +731,6 @@ export default function GeneralSettingsPanel() {
         )}
       </section>
 
-      {/* 代理相关 */}
-      <section className="card p-4">
-        <h3 className="mb-1 font-medium">代理</h3>
-        <p className="mb-3 text-xs text-slate-400">本地 MITM 代理的端口与抓包行为，修改后需重启代理生效。</p>
-        <div className="space-y-3 text-sm">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label">代理端口</label>
-              <input
-                type="number"
-                value={form.proxy_port}
-                onChange={(e) => update('proxy_port', Math.min(65535, Math.max(1, Number(e.target.value) || 8899)))}
-                className="input w-32"
-                min={1}
-                max={65535}
-              />
-            </div>
-            <label className="flex items-center gap-2 self-end pb-2.5">
-              <input
-                type="checkbox"
-                checked={form.auto_start_proxy}
-                onChange={(e) => update('auto_start_proxy', e.target.checked)}
-              />
-              启动时自动开启代理
-            </label>
-          </div>
-          <div>
-            <label className="label">代理监听域名列表</label>
-            <textarea
-              value={form.proxy_domains}
-              onChange={(e) => update('proxy_domains', e.target.value)}
-              className="input min-h-[60px] text-xs"
-              placeholder="trae.cn,trae.com.cn,mchost.guru,zijieapi.com,bytedance.com,volcengine.com,volces.com,treecode.com,doubao.com"
-            />
-            <p className="mt-1 text-xs text-slate-400">
-              逗号分隔的域名后缀列表，即 <b>解密白名单</b>（同 Charles SSL Proxying）：列表内域名走
-              MITM 解密并记录日志；未列出的域名透明直通、不记录。注意：做证书锁定（cert pinning）的客户端
-              （如豆包 ttnet 原生栈）对其 API 域解密会被拒，应只列入需要抓取凭证/流量的具体域名
-              （如 www.doubao.com），不要配宽后缀。留空则使用默认值。
-            </p>
-          </div>
-          <div>
-            <label className="label">代理抓取日志路径</label>
-            <input
-              type="text"
-              value={form.proxy_log_path ?? ''}
-              onChange={(e) => update('proxy_log_path', e.target.value.trim() || null)}
-              placeholder="留空则默认 %APPDATA%\AIWorkAssistant\logs"
-              className="input"
-            />
-            <p className="mt-1 text-xs text-slate-400">
-              代理拦截到的完整请求/响应将记录到此目录，按 100MB 滚动存储。
-            </p>
-          </div>
-        </div>
-      </section>
 
       {/* 保存条 */}
       <div className="flex items-center justify-end gap-2 pb-1">

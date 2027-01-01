@@ -5,7 +5,7 @@ import PageHeader from '../../components/PageHeader';
 import { api } from '../../lib/tauri';
 import { useAppStore } from '../../store';
 import { withMinDelay } from '../../lib/delay';
-import type { ApiPoolFile, BuddyAiAccountView, GroupView, TagView, WbModelInfo } from '../../types';
+import type { ApiPoolFile, BuddyAiAccountView, TagView, WbModelInfo } from '../../types';
 
 /**
  * BuddyAI · 资源调度页（布局对齐国内 Buddy「资源调度」）。
@@ -46,10 +46,8 @@ export default function BuddyAiApiService() {
   // 厂商列数据源（对齐国内 §6.2）：WbModelInfo 无 vendor 字段，经统一目录
   // 聚合按模型 id 关联；id 缺失/失败 → 显示 —，不影响主列表
   const [vendorMap, setVendorMap] = useState<Map<string, string>>(new Map());
-  // 分组/标签筛选（对齐国内：持久化取号范围，空 = 不限；组 ∩ 标签 D5 交集）
-  const [groups, setGroups] = useState<GroupView[]>([]);
+  // 标签筛选（分组功能已移除：持久化取号范围仅剩标签，空 = 不限）
   const [tagDefs, setTagDefs] = useState<TagView[]>([]);
-  const [poolGroupScope, setPoolGroupScope] = useState<string[]>([]);
   const [poolTagScope, setPoolTagScope] = useState<string[]>([]);
   // 调度参数（per-pool 三参数：并发上限 / 会话粘性 TTL / 对冲阈值，随 onBlur 保存）
   const [aiConcurrency, setAiConcurrency] = useState(1);
@@ -130,7 +128,7 @@ export default function BuddyAiApiService() {
     const seq = ++refreshSeqRef.current;
     setLoading(true);
     try {
-      const [pf, accs, cat, unified, gs, tags] = await Promise.all([
+      const [pf, accs, cat, unified, tags] = await Promise.all([
         api.apiServer.poolList().catch((e) => {
           // FM-1 审查修复：池配置加载失败必须可见（原静默吞掉 → 横幅显示「未启用」
           // 假态，点一键开启又报池未加载，用户无从分辨）
@@ -143,7 +141,6 @@ export default function BuddyAiApiService() {
         }),
         api.apiServer.buddyAiCatalogList().catch(() => [] as WbModelInfo[]),
         api.apiServer.unifiedModels().catch(() => []),
-        api.groups.sharedList().catch(() => [] as GroupView[]),
         api.tags.list().catch(() => [] as TagView[]),
       ]);
       // 过期响应丢弃（序号守卫）：新请求已发出，旧快照不得覆盖新数据
@@ -152,7 +149,6 @@ export default function BuddyAiApiService() {
       setAccounts(accs);
       setCatalog(cat);
       setVendorMap(new Map(unified.filter((m) => m.vendor).map((m) => [m.id, m.vendor])));
-      setGroups(gs);
       setTagDefs(tags);
       setPendingEnabled({});
       if (pf) {
@@ -161,7 +157,6 @@ export default function BuddyAiApiService() {
           buddyAiStickyEnabled: pf.buddy_ai_sticky_enabled ?? false,
         });
         setPoolTtl(pf.buddy_ai_pool_sticky_ttl_secs ?? 0);
-        setPoolGroupScope(pf.buddy_ai_group_ids ?? []);
         setPoolTagScope(pf.buddy_ai_tag_ids ?? []);
         setAiConcurrency(pf.buddy_ai_account_concurrency_limit ?? 1);
         setAiSessionTtl(pf.buddy_ai_sticky_ttl_secs ?? 1800);
@@ -283,7 +278,6 @@ export default function BuddyAiApiService() {
     buddyAiAccountConcurrencyLimit?: number;
     buddyAiStickyTtlSecs?: number;
     buddyAiHedgeThresholdMs?: number;
-    buddyAiGroupIds?: string[];
     buddyAiTagIds?: string[];
     /** buddy-ai 池保留积分显式值（issue #91 per-pool 化，0 = 关闭本池过滤）。
      * 注意：本键仅存在于 next 入参（payload 源），不属于 flags state 声明形状——
@@ -311,7 +305,11 @@ export default function BuddyAiApiService() {
     setFlags(flagsPatch);
     try {
       await withMinDelay(
-        api.apiServer.poolSet(pool.enabled_uids, pool.strategy, pool.group_ids, next),
+        // 分组功能已移除：显式清空本池的分组筛选，账号取号不再受历史分组配置限制
+        api.apiServer.poolSet(pool.enabled_uids, pool.strategy, pool.group_ids, {
+          ...next,
+          buddyAiGroupIds: [],
+        }),
         400,
       );
       pushToast(
@@ -437,15 +435,12 @@ export default function BuddyAiApiService() {
 
   const enabled = (a: BuddyAiAccountView) => pendingEnabled[a.id] ?? !a.disabled;
   const selCount = accounts.filter(enabled).length;
-  // 分组/标签取号范围（与后端装配语义一致：组按 group_id、标签按 tag→uids，D5 交集；
-  // 均 = 不限）
+  // 标签取号范围（分组筛选已移除；标签按 tag→uids，空 = 不限）
   const tagUidSets = useMemo(
     () => tagDefs.map((t) => ({ id: t.id, uids: new Set(t.uids ?? []) })),
     [tagDefs],
   );
   const inPoolScope = (a: BuddyAiAccountView) =>
-    (poolGroupScope.length === 0 ||
-      (a.group_id != null && poolGroupScope.includes(a.group_id))) &&
     (poolTagScope.length === 0 || tagUidSets.some((t) => poolTagScope.includes(t.id) && t.uids.has(a.id)));
   const dispatchable = accounts.filter((a) => !a.disabled && a.has_credential && !a.needs_relogin);
   const totalCredits = accounts.reduce((s, a) => s + (a.credits_balance ?? 0), 0);
@@ -561,56 +556,9 @@ export default function BuddyAiApiService() {
                 ? '暂无池内账号'
                 : '勾选账号参与 buddy-ai 国际档调度（清空 = 全部退出调度）；改动随右上角「保存」统一生效'}
             </p>
-            {/* 分组/标签筛选（对齐国内：持久化取号范围，随保存即时生效；组 ∩ 标签 D5 交集） */}
+            {/* 标签筛选（分组功能已移除：仅按标签过滤取号范围） */}
             {accounts.length > 0 && (
               <>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="shrink-0 text-[11px] text-slate-400">分组筛选</span>
-                  {groups.map((g) => {
-                    const active = poolGroupScope.includes(g.id);
-                    return (
-                      <button
-                        key={g.id}
-                        className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
-                          active
-                            ? 'border-brand-400 bg-brand-500/10 font-medium text-brand-600 dark:text-brand-400'
-                            : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800'
-                        }`}
-                        onClick={() => {
-                          const next = active
-                            ? poolGroupScope.filter((x) => x !== g.id)
-                            : [...poolGroupScope, g.id];
-                          // 审查修复（L28）：调用前捕获快照，保存失败按 patch 回滚乐观高亮
-                          const prev = poolGroupScope;
-                          setPoolGroupScope(next);
-                          void saveFlags({ ...flagsRef.current, buddyAiGroupIds: next }).then((ok) => {
-                            if (!ok) setPoolGroupScope(prev);
-                          });
-                        }}
-                      >
-                        {g.name}
-                      </button>
-                    );
-                  })}
-                  {poolGroupScope.length > 0 && (
-                    <button
-                      className="btn-ghost px-1.5 py-0.5 text-[11px] text-slate-400"
-                      onClick={() => {
-                        // 审查修复（L28）：调用前捕获快照，保存失败按 patch 回滚乐观高亮
-                        const prev = poolGroupScope;
-                        setPoolGroupScope([]);
-                        void saveFlags({ ...flagsRef.current, buddyAiGroupIds: [] }).then((ok) => {
-                          if (!ok) setPoolGroupScope(prev);
-                        });
-                      }}
-                    >
-                      清空
-                    </button>
-                  )}
-                </div>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  分组筛选作用于 buddy-ai 池取号范围，保存后即时生效；不选分组 = 全部参与（分组在「账号管理 → 分组管理」维护）。
-                </p>
                 {(tagDefs.length > 0 || poolTagScope.length > 0) && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span className="shrink-0 text-[11px] text-slate-400">标签筛选</span>
@@ -669,7 +617,7 @@ export default function BuddyAiApiService() {
               <p className="py-8 text-center text-xs text-slate-400">暂无账号，先到「账号管理」导入。</p>
             ) : (
               accounts.map((a) => {
-                // 分组/标签范围外账号半透明标记（对齐国内「筛选外」；勾选仍可保存，
+                // 标签范围外账号半透明标记（勾选仍可保存，
                 // 但只有范围内的账号实际入池——与后端装配语义一致）
                 const filteredOut = !inPoolScope(a);
                 return (

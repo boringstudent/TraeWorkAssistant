@@ -3838,6 +3838,21 @@ pub fn model_whitelist_set(
     crate::api_server::unified_catalog::save_whitelist(&state.data_dir, &models)
 }
 
+/// 读取全局禁用模型清单（canonical 归一列表；空 = 未禁用）
+#[tauri::command]
+pub fn model_disabled_get(state: State<'_, AppState>) -> Vec<String> {
+    crate::api_server::unified_catalog::load_disabled(&state.data_dir)
+}
+
+/// 保存全局禁用模型清单（canonical 归一 + 去空 + 去重；空列表 = 全部允许）
+#[tauri::command]
+pub fn model_disabled_set(
+    state: State<'_, AppState>,
+    models: Vec<String>,
+) -> Result<Vec<String>, String> {
+    crate::api_server::unified_catalog::save_disabled(&state.data_dir, &models)
+}
+
 /// 读取调度策略（规范化后视图：非法池名/空优先级已回退默认）
 #[tauri::command]
 pub fn dispatch_policy_get(

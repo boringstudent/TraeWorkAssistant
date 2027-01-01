@@ -54,3 +54,9 @@ tauri.dev.conf.json
 out/
 target/
 
+
+# 独立运行实例的本地数据/日志（应用默认新数据目录为 AIWorkAssistantFork）
+.run/
+.tmp-build/
+.tmp-esbuild/
+

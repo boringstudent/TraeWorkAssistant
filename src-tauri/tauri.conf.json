@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AI Work 助手",
+  "productName": "AI Work 助手 Fork",
   "mainBinaryName": "ai-work-assistant",
-  "identifier": "com.aiwork.assistant",
+  "identifier": "com.aiwork.assistant.fork",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AI Work 助手",
+        "title": "AI Work 助手 Fork（渠道版）",
         "width": 1180,
         "height": 760,
         "minWidth": 960,

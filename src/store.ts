@@ -217,7 +217,7 @@ function defaultSettings(): Settings {
     sessions_preview_enabled: true,
     // F-86：静默自动更新（默认关）
     auto_update_silent: false,
-    auto_start_proxy: true,
+    auto_start_proxy: false,
     auto_start_api: false,
     tray: true,
     language: 'zh-CN',
@@ -255,7 +255,7 @@ function defaultSettings(): Settings {
     log_retention_days: 30,
     proxy_domains: 'trae.cn,trae.com.cn,mchost.guru,zijieapi.com,bytedance.com,volcengine.com,volces.com,treecode.com,doubao.com,qoder.com.cn',
     proxy_log_path: null,
-    api_port: 7864,
+    api_port: 7865,
     api_default_model: 'deepseek-v4-flash',
     // F-74：切换时自动迁移会话——默认关（旧行为保持"只切登录态，不写会话"）
     buddy_switch_migrate_chats: false,
@@ -588,11 +588,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     ]);
     set({ ready: true });
 
-    // 启动时根据设置自动开启代理
+    // 本分支已移除本地 MITM 代理：启动时不再自动开启代理，所有外部请求走直连
     const s = get();
-    if (!s.proxy.running && s.settings?.auto_start_proxy) {
-      void s.startProxy();
-    }
     // 启动时根据设置自动开启 API 网关（复刻 auto_start_proxy 模式）：
     // Rust 侧 do_start 对已运行实例返回 Err，此处判重 + 静默兜底，避免与托盘启停竞态时误报
     if (!s.apiStatus?.running && s.settings?.auto_start_api) {
@@ -1089,14 +1086,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   startProxy: async () => {
-    const port = get().settings?.proxy_port || 8899;
-    try {
-      const proxy = await api.proxy.start(port);
-      set({ proxy, proxyLog: [] });
-      get().pushToast('success', `代理已启动（端口 ${proxy.port}）`);
-    } catch (err) {
-      get().pushToast('error', `启动代理失败：${String(err)}`);
-    }
+    // 本地 MITM 代理已停用：保留入口仅作提示，绝不启动代理进程/监听端口
+    get().pushToast('info', '当前版本已关闭本地代理，外部请求全部直连');
   },
   stopProxy: async () => {
     try {

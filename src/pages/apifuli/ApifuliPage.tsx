@@ -90,7 +90,6 @@ function KeyTable({
             {showAccount ? <th className="px-3 py-2 font-medium">所属账户</th> : null}
             <th className="px-3 py-2 font-medium">Key 名称</th>
             <th className="px-3 py-2 font-medium">Key（掩码）</th>
-            <th className="px-3 py-2 font-medium">分组</th>
             <th className="px-3 py-2 font-medium">状态</th>
             <th className="px-3 py-2 font-medium">额度（已用 / 总额）</th>
             <th className="px-3 py-2 text-right font-medium">操作</th>
@@ -122,9 +121,6 @@ function KeyTable({
                   <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
                     {k.masked || (k.has_secret ? '已缓存（未掩码）' : '未返回明文')}
                   </code>
-                </td>
-                <td className="max-w-[140px] truncate px-3 py-2" title={k.group_name}>
-                  {k.group_name || '未分组'}
                 </td>
                 <td className="px-3 py-2">
                   <Badge tone={active ? 'green' : 'slate'}>{active ? '启用' : '停用'}</Badge>
@@ -432,7 +428,7 @@ export default function ApifuliPage() {
     const q = search.trim().toLowerCase();
     if (!q) return allKeys;
     return allKeys.filter((k) =>
-      [k.accountEmail, k.name, k.group_name, k.masked, k.id, k.status].some((v) =>
+      [k.accountEmail, k.name, k.masked, k.id, k.status].some((v) =>
         String(v || '').toLowerCase().includes(q),
       ),
     );
@@ -468,7 +464,7 @@ export default function ApifuliPage() {
               className="btn-outline"
               onClick={() => void syncAll()}
               disabled={syncingAll || !accounts.length}
-              title="按顺序同步全部账户的分组与 Key"
+              title="按顺序同步全部账户的余额与 Key"
             >
               {syncingAll ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
               全部同步
@@ -603,7 +599,7 @@ export default function ApifuliPage() {
                         type="button"
                         className="btn-outline !px-2.5 !py-1.5 text-xs"
                         disabled={accountBusy}
-                        title="刷新令牌并同步分组与 Key"
+                        title="刷新令牌并同步余额与 Key"
                         onClick={() => void syncAccount(a.id, a.email)}
                       >
                         {accountBusy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
@@ -648,7 +644,7 @@ export default function ApifuliPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="按账户 / 名称 / 分组 / 掩码搜索"
+              placeholder="按账户 / 名称 / 掩码搜索"
               className="input !h-8 !w-64 !pl-8 text-xs"
             />
           </div>
@@ -745,7 +741,7 @@ export default function ApifuliPage() {
             />
           </div>
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-zinc-800/50 dark:text-zinc-400">
-            将向 <code>https://apifuli.com</code> 登录并自动同步分组、余额与全部 Key。密码与同步到的 Key 只保存在本机 DPAPI 加密文件；启用两步验证的账户需先在网站完成验证。
+            将向 <code>https://apifuli.com</code> 登录并自动同步余额与全部 Key。密码与同步到的 Key 只保存在本机 DPAPI 加密文件；启用两步验证的账户需先在网站完成验证。
           </div>
         </div>
       </Modal>

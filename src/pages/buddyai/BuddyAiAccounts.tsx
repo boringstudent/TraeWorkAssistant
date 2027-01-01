@@ -27,18 +27,17 @@ import PageHeader from '../../components/PageHeader';
 import { api } from '../../lib/tauri';
 import { useAppStore } from '../../store';
 import { withMinDelay } from '../../lib/delay';
-import { GroupsModal } from '../accounts/GroupsModal';
 import { TagChips } from '../accounts/TagSelect';
 import { AccountTagsEditModal, TagsModal } from '../accounts/TagsModal';
 import { PoolStatusBadge } from '../accounts/PoolStatusBadge';
 import { usePoolStatus } from '../../hooks/usePoolStatus';
 import { BuddyAiHelpModal } from './HelpModal';
-import type { BuddyAiAccountView, GroupView, TagView, WbCheckinRecord, WbOauthDone, WbOauthProgress } from '../../types';
+import type { BuddyAiAccountView, TagView, WbCheckinRecord, WbOauthDone, WbOauthProgress } from '../../types';
 
 /**
  * BuddyAI（buddy-ai 国际版）账号管理页（P3 对齐国内 Buddy 账号管理）。
  *
- * 列对齐：账号（昵称+uid）/ 分组（共享分组下拉）/ 备注 / 积分 / TOKEN 到期 /
+ * 列对齐：账号（昵称+uid）/ 备注 / 积分 / TOKEN 到期 /
  * 凭证状态 / 操作（切换·保存·续期·编辑·删除）+ 批量勾选移除。
  * 国际不适用项（不展示）：每日目标 / 休假锁单 / 签到策略（intl 打卡为 ACP 链，
  * 无 UI 签到通道与签到点概念）。
@@ -56,7 +55,6 @@ export default function BuddyAiAccounts() {
   // 运行期限流/冷却徽标（issue #178）：429 软冷却/积分耗尽硬冷却只在网关内存池，联表注入
   const poolStatus = usePoolStatus('buddyai');
   const [accounts, setAccounts] = useState<BuddyAiAccountView[] | null>(null);
-  const [groups, setGroups] = useState<GroupView[]>([]);
   const [loading, setLoading] = useState(true);
   const [rowOp, setRowOp] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -74,8 +72,6 @@ export default function BuddyAiAccounts() {
   const [editTarget, setEditTarget] = useState<BuddyAiAccountView | null>(null);
   const [editName, setEditName] = useState('');
   const [editNote, setEditNote] = useState('');
-  /** 出站代理编辑（11140 风控批）：与国内池同语义，''=清空回直连 */
-  const [editProxyUrl, setEditProxyUrl] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   // 导出弹框（P8：默认脱敏；附带凭证副本需强确认——导出文件等同密码）
   const [exportOpen, setExportOpen] = useState(false);
@@ -88,9 +84,8 @@ export default function BuddyAiAccounts() {
   const [importEnvelope, setImportEnvelope] = useState<Record<string, unknown> | null>(null);
   const [importPwd, setImportPwd] = useState('');
   const [importBusy, setImportBusy] = useState(false);
-  // 帮助 / 分组管理 / 标签管理弹框（对齐国内 BuddyAccounts）
+  // 帮助 / 标签管理弹框（分组功能已移除）
   const [helpOpen, setHelpOpen] = useState(false);
-  const [groupOpen, setGroupOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
   // 扫描本机账号 / 导入账号 / 环境重置（对齐国内 BuddyAccounts 功能集）
   const [scanOpen, setScanOpen] = useState(false);
@@ -108,8 +103,7 @@ export default function BuddyAiAccounts() {
   const [pkgTarget, setPkgTarget] = useState<BuddyAiAccountView | null>(null);
   // 今日签到状态（签到状态列；对齐国内「今日已签」徽标列）
   const [todayStatus, setTodayStatus] = useState<Map<string, WbCheckinRecord>>(new Map());
-  // 分组过滤 chips + 客户端分页（对齐国内 BuddyAccounts：chips 单选筛选，表尾 grid-cols-2 分页）
-  const [chipFilter, setChipFilter] = useState('');
+  // 客户端分页（表尾 grid-cols-2 分页）
   const [page, setPage] = useState(1);
   // 切换/保存登录态菜单（复刻国内 appMenu）：{ id, kind } —— kind='switch' 切换登录态 / 'save' 保存登录态
   const [appMenu, setAppMenu] = useState<{ id: string; kind: 'switch' | 'save'; x: number; y: number } | null>(null);
@@ -131,13 +125,11 @@ export default function BuddyAiAccounts() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [accs, gs, recs] = await Promise.all([
+      const [accs, recs] = await Promise.all([
         api.buddyai.accountsList(),
-        api.groups.sharedList().catch(() => [] as GroupView[]),
         api.buddyai.checkinResults(7).catch(() => [] as WbCheckinRecord[]),
       ]);
       setAccounts(accs);
-      setGroups(gs);
       // 签到状态列（对齐国内「今日已签」）：records.user_id = 池账号 id
       const today = new Date();
       const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -165,12 +157,6 @@ export default function BuddyAiAccounts() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  const groupName = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const g of groups) m.set(g.id, g.name);
-    return m;
-  }, [groups]);
 
   // OAuth 弹框事件契约：事件前缀 buddy-ai-oauth-*（310s 看门狗兜底事件丢失）。
   // FL-6 审查修复：监听只在弹框打开时注册一次（原依赖含 oauthBusy，done 置 false
@@ -334,7 +320,6 @@ export default function BuddyAiAccounts() {
     setEditTarget(a);
     setEditName(a.nickname);
     setEditNote(a.note);
-    setEditProxyUrl(a.proxy_url ?? '');
   };
 
   const confirmEdit = async () => {
@@ -344,7 +329,8 @@ export default function BuddyAiAccounts() {
       await api.buddyai.accountSave(editTarget.id, {
         name: editName.trim(),
         note: editNote.trim(),
-        proxy_url: editProxyUrl.trim(),
+        // 已移除出口代理配置：保存时统一清空，账号请求全部直连
+        proxy_url: '',
       });
       pushToast('success', '账号信息已保存');
       setEditTarget(null);
@@ -353,16 +339,6 @@ export default function BuddyAiAccounts() {
       pushToast('error', `保存失败：${String(err).slice(0, 120)}`);
     } finally {
       setEditBusy(false);
-    }
-  };
-
-  const setGroup = async (a: BuddyAiAccountView, group_id: string) => {
-    try {
-      await api.buddyai.accountSave(a.id, { group_id });
-      pushToast('success', '分组已更新');
-      await refresh();
-    } catch (err) {
-      pushToast('error', `分组更新失败：${String(err).slice(0, 120)}`);
     }
   };
 
@@ -545,23 +521,14 @@ export default function BuddyAiAccounts() {
 
   const expText = (ts: number | null) => (ts ? new Date(ts * 1000).toLocaleString() : '-');
 
-  // 分组过滤 + 分页（对齐国内：chips 单选 → 表格 → 表尾分页）
+  // 分页（表格 → 表尾分页）
   const PAGE_SIZE = 20;
-  const filteredAccounts = useMemo(() => {
-    if (!accounts) return [];
-    if (chipFilter === '') return accounts;
-    if (chipFilter === '__ungrouped__') return accounts.filter((a) => !a.group_id);
-    return accounts.filter((a) => a.group_id === chipFilter);
-  }, [accounts, chipFilter]);
+  const filteredAccounts = useMemo(() => accounts ?? [], [accounts]);
   const totalPages = Math.max(Math.ceil(filteredAccounts.length / PAGE_SIZE), 1);
   const pagedAccounts = useMemo(
     () => filteredAccounts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     [filteredAccounts, page],
   );
-  useEffect(() => {
-    setPage(1);
-    setSelected(new Set());
-  }, [chipFilter]);
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
@@ -636,9 +603,6 @@ export default function BuddyAiAccounts() {
               title="清理国际客户端环境目录（白名单项，强确认）"
             >
               <ShieldAlert size={15} /> 环境重置
-            </button>
-            <button className="btn-outline" onClick={() => setGroupOpen(true)} title="新建 / 重命名 / 换色 / 删除分组">
-              <FolderCog size={15} /> 分组管理
             </button>
             <button className="btn-outline" onClick={() => setTagsOpen(true)} title="共享标签管理（三池通用）">
               <Tags size={15} /> 标签管理
@@ -731,44 +695,6 @@ export default function BuddyAiAccounts() {
           document.body,
         )}
 
-      {/* 分组过滤 chips（对齐国内：全部/未分组/各分组 带色点+计数，单选筛选） */}
-      <div className="mb-3 mt-5 flex flex-wrap items-center gap-2 text-sm">
-        <button
-          className={`rounded-full border px-3 py-1 text-xs ${
-            chipFilter === ''
-              ? 'border-brand-400 bg-brand-50 font-medium text-brand-600 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-400'
-              : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-zinc-700 dark:text-zinc-400'
-          }`}
-          onClick={() => setChipFilter('')}
-        >
-          全部 <span className="tabular-nums">({accounts?.length ?? 0})</span>
-        </button>
-        <button
-          className={`rounded-full border px-3 py-1 text-xs ${
-            chipFilter === '__ungrouped__'
-              ? 'border-brand-400 bg-brand-50 font-medium text-brand-600 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-400'
-              : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-zinc-700 dark:text-zinc-400'
-          }`}
-          onClick={() => setChipFilter('__ungrouped__')}
-        >
-          未分组 <span className="tabular-nums">({(accounts ?? []).filter((a) => !a.group_id).length})</span>
-        </button>
-        {groups.map((g) => (
-          <button
-            key={g.id}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
-              chipFilter === g.id
-                ? 'border-brand-400 bg-brand-50 font-medium text-brand-600 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-400'
-                : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-zinc-700 dark:text-zinc-400'
-            }`}
-            onClick={() => setChipFilter(chipFilter === g.id ? '' : g.id)}
-          >
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: g.color }} />
-            {g.name} <span className="tabular-nums">({(accounts ?? []).filter((a) => a.group_id === g.id).length})</span>
-          </button>
-        ))}
-      </div>
-
       {/* 账号列表（对齐国内：card 直排表格，内边距由单元格承担） */}
       <div className="card overflow-x-auto" role="region" aria-label="BuddyAI 账号列表" tabIndex={0}>
         {loading && accounts === null ? (
@@ -784,7 +710,7 @@ export default function BuddyAiAccounts() {
             hint="点击「OAuth登录」完成 workbuddy.ai 授权自动入池；也可「扫描本机账号」识别本机客户端登录账号，或「导入账号」导入账号池 JSON"
           />
         ) : filteredAccounts.length === 0 ? (
-          <div className="flex h-32 items-center justify-center text-sm text-slate-400">当前分组下无账号。</div>
+            <div className="flex h-32 items-center justify-center text-sm text-slate-400">暂无账号。</div>
         ) : (
           <>
           <table className="w-full min-w-[1080px] text-sm">
@@ -805,7 +731,6 @@ export default function BuddyAiAccounts() {
                   />
                 </th>
                 <th scope="col" className="px-4 py-2 text-left">账号</th>
-                <th scope="col" className="px-4 py-2 text-left">分组</th>
                 <th scope="col" className="px-4 py-2 text-left">标签</th>
                 <th scope="col" className="px-4 py-2 text-left">积分包</th>
                 <th scope="col" className="px-4 py-2 text-right">可用积分</th>
@@ -880,20 +805,6 @@ export default function BuddyAiAccounts() {
                       {a.uid || a.id}
                       {a.note ? <span className="ml-1.5 font-sans text-[11px] font-normal text-slate-400">（{a.note}）</span> : null}
                     </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      className="rounded-md border border-slate-200 bg-transparent px-1.5 py-1 text-xs focus:border-brand-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
-                      value={a.group_id}
-                      onChange={(e) => void setGroup(a, e.target.value)}
-                    >
-                      <option value="">未分组</option>
-                      {groups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
                   </td>
                   <td className="px-4 py-3">
                     <TagChips tagIds={tagMap[a.id] ?? []} allTags={tagDefs} onEdit={() => setTagEditTarget(a)} />
@@ -1078,13 +989,6 @@ export default function BuddyAiAccounts() {
             <div>
               <label className="label">备注</label>
               <input className="input" value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="如：主力签到号" />
-            </div>
-            <div>
-              <label className="label">独立出口代理（防风控，留空 = 直连）</label>
-              <input className="input" value={editProxyUrl} onChange={(e) => setEditProxyUrl(e.target.value)} placeholder="http://127.0.0.1:7890" />
-              <p className="mt-1 text-xs text-slate-400">
-                该账号对话/生图/凭证刷新全部经此代理出网，与其他账号出口隔离；需以 http:// 或 https:// 开头
-              </p>
             </div>
             <div className="flex justify-end gap-2 pt-1">
               <button className="btn-secondary" disabled={editBusy} onClick={() => setEditTarget(null)}>
@@ -1284,50 +1188,6 @@ export default function BuddyAiAccounts() {
           </div>
         ) : null}
       </Modal>
-
-      {/* 分组管理弹框（复用共享 GroupsModal；buddy-ai 分组走共享分组体系） */}
-      <GroupsModal
-        open={groupOpen}
-        onClose={() => setGroupOpen(false)}
-        groups={groups}
-        onCreate={async (name, color) => {
-          try {
-            await api.groups.create(name, color);
-            await refresh();
-          } catch (err) {
-            pushToast('error', `新建分组失败：${String(err)}`);
-            throw err;
-          }
-        }}
-        onRename={async (id, name) => {
-          try {
-            await api.groups.update(id, { name });
-            await refresh();
-          } catch (err) {
-            pushToast('error', `重命名分组失败：${String(err)}`);
-            throw err;
-          }
-        }}
-        onRecolor={async (id, color) => {
-          try {
-            await api.groups.update(id, { color });
-            await refresh();
-          } catch (err) {
-            pushToast('error', `修改分组颜色失败：${String(err)}`);
-            throw err;
-          }
-        }}
-        onDelete={async (id) => {
-          try {
-            await api.groups.remove(id);
-            await refresh();
-            pushToast('success', '分组已删除，组内账号回落未分组');
-          } catch (err) {
-            pushToast('error', `删除分组失败：${String(err)}`);
-            throw err;
-          }
-        }}
-      />
 
       {/* 共享标签管理 + 账号标签编辑（三池通用组件复用） */}
       <TagsModal

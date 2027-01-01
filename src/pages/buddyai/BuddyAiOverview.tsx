@@ -43,7 +43,6 @@ export default function BuddyAiOverview() {
   const pushToast = useAppStore((s) => s.pushToast);
   const setView = useAppStore((s) => s.setView);
   const settings = useAppStore((s) => s.settings);
-  const proxy = useAppStore((s) => s.proxy);
   const isDark = useIsDark();
   const [accounts, setAccounts] = useState<BuddyAiAccountView[]>([]);
   const [records, setRecords] = useState<WbCheckinRecord[]>([]);
@@ -89,11 +88,11 @@ export default function BuddyAiOverview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 打开国际客户端（对齐国内概述「打开客户端」：代理运行中注入 --proxy-server）
+  // 打开国际客户端：不注入本地代理，直连启动
   const openClientAi = () => {
     setOpeningClient(true);
     api.env
-      .openWorkbuddyAiApp(proxy.running ? proxy.port : undefined)
+      .openWorkbuddyAiApp()
       .then(() => pushToast('success', '已启动 WorkBuddy AI'))
       .catch((e) => pushToast('error', `打开客户端失败：${String(e)}`))
       .finally(() => setOpeningClient(false));

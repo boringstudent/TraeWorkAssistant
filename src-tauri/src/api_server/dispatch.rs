@@ -766,7 +766,11 @@ pub fn resolve_target(
     // served 明细 app_log 使用；白名单加载仍以 cn_hit 为前提（非 CN 模型零开销）
     let (buddy_final_model, mut downgrade_reason) = if cn_hit {
         let whitelist = super::unified_catalog::load_whitelist(&state.data_dir);
-        let in_wl = |m: &str| super::unified_catalog::whitelist_allows(&whitelist, m);
+        let disabled_models = super::unified_catalog::load_disabled(&state.data_dir);
+        let in_wl = |m: &str| {
+            super::unified_catalog::whitelist_allows(&whitelist, m)
+                && !super::unified_catalog::disabled_rejects(&disabled_models, m)
+        };
         // 审查 #19：双收录模型可能落 buddy-ai 池（Intl 上游）——降级候选出自
         // CN 目录，若候选 id 不在 Intl 目录，降级后发往 buddy-ai 池上游不存在。
         // buddy_in_both 时候选取 CN∩Intl 交集；单收录保持 CN 目录候选不变。

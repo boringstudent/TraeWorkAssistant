@@ -52,7 +52,7 @@ function UnpooledRow({ total, pooled }: { total: number; pooled: number }) {
       label="未入池账号"
       value={
         <span className="text-amber-600 dark:text-amber-400">
-          {total - pooled} 个（未勾选入池、被分组/标签筛选拦截，或无凭证/已停用）
+          {total - pooled} 个（未勾选入池、被标签筛选拦截，或无凭证/已停用）
         </span>
       }
     />
@@ -235,7 +235,7 @@ function poolNodeHealth(
       : { label: '无启用自定义上游', detail: '无启用自定义上游', tone: 'slate' };
   }
   if (!enabled) return { label: '开关关闭', detail: '开关关闭：该上游未启用', tone: 'slate' };
-  if (h.pooled === 0) return { label: '无入池账号 / 凭证', detail: '无入池账号或可用凭证（检查白名单 / 分组 / 标签 / 登录态）', tone: 'slate' };
+  if (h.pooled === 0) return { label: '无入池账号 / 凭证', detail: '无入池账号或可用凭证（检查白名单 / 标签 / 登录态）', tone: 'slate' };
   if (h.healthy === 0) return { label: '无健康账号', detail: `无健康账号：${h.unavailable} 个账号禁用 / 冷却 / 需重新登录`, tone: 'amber' };
   const reasons: string[] = [];
   const otherCredit = h.creditBlocked - h.reserveBlocked;
@@ -618,7 +618,7 @@ export default function ResourceSummary() {
           <Row label="消耗口径" value="通用积分（product_id 208）" />
         </div>
         <p className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-          详情（账号池选择 / 分组筛选 / 模型目录）见 Trae「资源调度」页
+          详情（账号池选择 / 标签筛选 / 模型目录）见「资源调度」页
         </p>
       </div>
       )}

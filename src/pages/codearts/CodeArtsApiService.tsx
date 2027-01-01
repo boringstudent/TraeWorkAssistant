@@ -17,7 +17,6 @@ import type {
   TraeModelMeta,
   UnifiedModel,
   UsageDayView,
-  GroupView,
 } from '../../types';
 
 /**
@@ -46,9 +45,8 @@ export default function CodeArtsApiService() {
   const toast = useAppStore((s) => s.pushToast);
   const [status, setStatus] = useState<ApiServiceStatus | null>(null);
   const [poolStatus, setPoolStatus] = useState<PoolStatus[]>([]);
-  // 入池白名单（null = 未加载/加载失败，防误清空）；分组/标签筛选取共享定义
+  // 入池白名单（null = 未加载/加载失败，防误清空）；标签筛选取共享定义（分组功能已移除）
   const [enabledUids, setEnabledUids] = useState<Set<string> | null>(null);
-  const [poolGroups, setPoolGroups] = useState<Set<string>>(new Set());
   const [poolTags, setPoolTags] = useState<Set<string>>(new Set());
   const [tagDefs, setTagDefs] = useState<TagView[]>([]);
   // CodeArts 池开关与专属调度参数（与 Trae/Buddy 互不共享）
@@ -66,7 +64,6 @@ export default function CodeArtsApiService() {
   // 输入永远清不掉 DB 旧值）
   const loadedCaReserveRef = useRef<number | null>(null);
   const [poolFile, setPoolFile] = useState<ApiPoolFile | null>(null);
-  const [groups, setGroups] = useState<GroupView[]>([]);
   const [savingPool, setSavingPool] = useState(false);
   // 池保留积分 reset 按钮 in-flight（docker 批审查修复）：并发禁用防与保存链交错
   const [reserveResetSaving, setReserveResetSaving] = useState(false);
@@ -98,8 +95,8 @@ export default function CodeArtsApiService() {
   const [clearingMeta, setClearingMeta] = useState(false);
   const [loadingMeta, setLoadingMeta] = useState(false);
 
-  // F-83：网关端口（模型目录逐行复制片段使用；取不到回退默认 7864）
-  const [gwPort, setGwPort] = useState(7864);
+  // F-83：网关端口（模型目录逐行复制片段使用；取不到回退默认 7865）
+  const [gwPort, setGwPort] = useState(7865);
 
   useEffect(() => {
     void loadPool();
@@ -250,7 +247,6 @@ export default function CodeArtsApiService() {
       if (seq !== poolLoadSeq.current) return;
       setPoolFile(pool);
       setEnabledUids(new Set(pool.codearts_enabled_uids ?? []));
-      setPoolGroups(new Set(pool.codearts_group_ids ?? []));
       setPoolTags(new Set(pool.codearts_tag_ids ?? []));
       setCaEnabled(pool.codearts_enabled ?? false);
       // per-pool 调度参数回显（缺省对齐后端 serde default：并发 1 / 池粘性 300s /
@@ -278,16 +274,8 @@ export default function CodeArtsApiService() {
     }
   };
 
-  // 分组列表（供账号池分组筛选使用）+ 共享标签定义（标签筛选 chips）。
-  // 必须用 sharedList（共享分组全池并集）：本池 groups_list 只读 Trae
-  // group_members 表，ca- 账号（group_id 并入 codearts_accounts 行）恒不在列，
-  // 分组筛选预览会把全部 CodeArts 账号误判「筛选外」（勾选分组后预览恒空集）
+  // 共享标签定义（标签筛选 chips）；分组功能已移除
   const loadGroups = async () => {
-    try {
-      setGroups(await api.groups.sharedList());
-    } catch {
-      /* 保留空列表 */
-    }
     try {
       setTagDefs(await api.tags.list());
     } catch {
@@ -295,22 +283,16 @@ export default function CodeArtsApiService() {
     }
   };
 
-  // 分组筛选实时预览：按当前勾选 + 所选分组即时计算将纳入池中的账号（保存后热重载即时生效）
-  const groupUidSets = useMemo(
-    // CodeArts 账号以 ca- id 参与共享分组（uids 即共享分组成员表）
-    () => groups.map((g) => ({ id: g.id, uids: new Set(g.uids ?? []) })),
-    [groups],
-  );
+  // 标签筛选实时预览：按当前勾选 + 所选标签即时计算将纳入池中的账号（保存后热重载即时生效）
   const tagUidSets = useMemo(
     () => tagDefs.map((t) => ({ id: t.id, uids: new Set(t.uids ?? []) })),
     [tagDefs],
   );
-  // 判断账号在当前分组∩标签筛选下是否参与调度（组空=不限组，标签空=不限标签）
+  // 判断账号在当前标签筛选下是否参与调度（标签空=不限标签）
   const inPoolFilter = (uid: string) =>
-    (poolGroups.size === 0 || groupUidSets.some((g) => poolGroups.has(g.id) && g.uids.has(uid))) &&
     (poolTags.size === 0 || tagUidSets.some((t) => poolTags.has(t.id) && t.uids.has(uid)));
   const poolPreview = useMemo(() => {
-    if (!enabledUids || (poolGroups.size === 0 && poolTags.size === 0)) {
+    if (!enabledUids || poolTags.size === 0) {
       return { inPool: enabledUids?.size ?? 0, excluded: 0 };
     }
     let inPool = 0;
@@ -321,7 +303,7 @@ export default function CodeArtsApiService() {
     }
     return { inPool, excluded };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabledUids, poolGroups, groupUidSets, poolTags, tagUidSets]);
+  }, [enabledUids, poolTags, tagUidSets]);
 
   const clearAllCooldowns = async () => {
     setClearingCooldowns(true);
@@ -350,7 +332,7 @@ export default function CodeArtsApiService() {
   };
 
   const savePool = async () => {
-    // 池配置未加载时禁止保存：enabledUids/poolGroups/poolTags 依赖 poolList 快照，
+    // 池配置未加载时禁止保存：enabledUids/poolTags 依赖 poolList 快照，
     // poolFile=null（加载失败）时 state 保持空集，保存会把 CodeArts 池成员与
     // 分组/标签筛选全部清空（与 Trae/Buddy 页同款防护）
     if (!poolFile) {
@@ -359,7 +341,7 @@ export default function CodeArtsApiService() {
     }
     setSavingPool(true);
     try {
-      // 调度策略已收口至全局 API 管理「调度策略中心」，本页只保存成员/分组/本池开关
+      // 调度策略已收口至全局 API 管理「调度策略中心」，本页只保存成员/标签/本池开关
       // 与 CodeArts 池专属调度参数（未传字段后端保留原值，保存后运行中热生效）。
       // 第一参数是 Trae 池白名单（pool_set 的 uids 无条件覆盖语义），必须透传既有
       // enabled_uids 原值，否则会把 Trae 池清空导致其无法调度（fail-closed）。
@@ -367,7 +349,8 @@ export default function CodeArtsApiService() {
         api.apiServer.poolSet(poolFile.enabled_uids ?? [], undefined, undefined, {
           codeartsEnabled: caEnabled,
           codeartsTagIds: [...poolTags],
-          codeartsGroupIds: [...poolGroups],
+          // 分组功能已移除：显式清空分组筛选，历史分组限制不再参与调度
+          codeartsGroupIds: [],
           codeartsAccountConcurrencyLimit: caConcurrency,
           codeartsPoolStickyTtlSecs: caPoolStickyTtl,
           codeartsStickyTtlSecs: caStickyTtl,
@@ -631,60 +614,13 @@ export default function CodeArtsApiService() {
             </p>
           ) : (
             <>
-              {/* 分组/标签筛选（共享分组与标签，保存后热重载即时生效） */}
+              {/* 标签筛选（共享标签，保存后热重载即时生效；分组功能已移除） */}
               <div className="mb-3 space-y-2 rounded-lg bg-slate-50 p-3 dark:bg-zinc-800/50">
-                {groups.length > 0 && (
-                  <div className="flex items-start gap-2">
-                    <label className="shrink-0 pt-1 text-xs text-slate-500 dark:text-zinc-400">
-                      分组筛选
-                    </label>
-                    <div className="flex flex-1 flex-wrap gap-1">
-                      {groups.map((g) => {
-                        const active = poolGroups.has(g.id);
-                        return (
-                          <button
-                            key={g.id}
-                            type="button"
-                            className={`rounded-full border px-2 py-0.5 text-xs transition ${
-                              active
-                                ? 'border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-500/15 dark:text-brand-300'
-                                : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'
-                            }`}
-                            onClick={() =>
-                              setPoolGroups((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(g.id)) next.delete(g.id);
-                                else next.add(g.id);
-                                return next;
-                              })
-                            }
-                          >
-                            {g.name}
-                          </button>
-                        );
-                      })}
-                      {(poolGroups.size > 0 || poolTags.size > 0) && (
-                        <>
-                          <span className="pt-0.5 text-xs text-slate-400">
-                            将纳入 {poolPreview.inPool} 个账号
-                            {poolPreview.excluded > 0 &&
-                              `，${poolPreview.excluded} 个筛选外账号不参与调度`}
-                          </span>
-                          {poolPreview.inPool === 0 && (
-                            <span className="pt-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-                              当前分组/标签组合展开为空集：保存后该池将无可取号账号
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
                 <p className="text-xs text-slate-400 dark:text-zinc-500">
-                  分组筛选作用于网关取号范围，保存后即时生效；不选分组 = 全部参与。
+                  标签筛选作用于网关取号范围，保存后即时生效；不选标签 = 全部参与（分组功能已移除）。
                   池间节点链请在全局 API 管理「资源总览 → 调度策略中心」配置；池内取号策略沿用已有配置。
                 </p>
-                {/* 标签筛选：与分组合取交集；标签在「账号管理 → 标签管理」维护 */}
+                {/* 标签筛选：标签在「账号管理 → 标签管理」维护 */}
                 {(tagDefs.length > 0 || poolTags.size > 0) && (
                   <div className="flex items-start gap-2">
                     <label className="shrink-0 pt-1 text-xs text-slate-500 dark:text-zinc-400">标签筛选</label>
@@ -715,7 +651,7 @@ export default function CodeArtsApiService() {
                       })}
                       {poolTags.size > 0 && (
                         <span className="pt-0.5 text-xs text-slate-400">
-                          与分组筛选取交集（同时满足分组与标签的账号才参与调度）
+                  同时满足所选标签的账号才参与调度（分组功能已移除）
                         </span>
                       )}
                     </div>
@@ -1005,7 +941,7 @@ export default function CodeArtsApiService() {
                   </div>
                 </div>
                 <p className="mt-3 text-xs text-slate-400 dark:text-zinc-500">
-                  上方勾选与分组筛选决定 CodeArts 池取号范围（保存后即时生效）；
+                  上方勾选与标签筛选决定 CodeArts 池取号范围（保存后即时生效）；
                   池间节点链在全局 API 管理「调度策略中心」配置；池内取号策略沿用已有配置。
                 </p>
           </div>

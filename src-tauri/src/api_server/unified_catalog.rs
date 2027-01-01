@@ -251,6 +251,34 @@ pub fn save_whitelist(data_dir: &Path, models: &[String]) -> Result<Vec<String>,
     Ok(out)
 }
 
+// ==================== 全局模型禁用清单（黑名单） ====================
+
+/// 读取全局禁用模型清单（kv `model_disabled`，Vec<canonical_id>；空 = 未禁用）。
+pub fn load_disabled(data_dir: &Path) -> Vec<String> {
+    super::config_cache::get_or_load(data_dir, "model_disabled", || {
+        crate::store::db(data_dir).kv_get("model_disabled")
+    })
+}
+
+/// 禁用判定：命中即拒绝（canonical 化后精确匹配）。
+pub fn disabled_rejects(list: &[String], model: &str) -> bool {
+    let c = canonical_id(model);
+    !c.is_empty() && list.iter().any(|d| *d == c)
+}
+
+/// 保存全局禁用模型清单（canonical 归一 + 去空 + 去重保序）；返回归一后的生效列表。
+pub fn save_disabled(data_dir: &Path, models: &[String]) -> Result<Vec<String>, String> {
+    let mut seen = std::collections::HashSet::new();
+    let out: Vec<String> = models
+        .iter()
+        .map(|m| canonical_id(m))
+        .filter(|c| !c.is_empty() && seen.insert(c.clone()))
+        .collect();
+    crate::store::db(data_dir).kv_set("model_disabled", &out)?;
+    super::config_cache::invalidate(data_dir, "model_disabled");
+    Ok(out)
+}
+
 /// 聚合目录 ∩ 白名单（GET /v1/models 对外目录用）；
 /// 管理端 api_unified_models 不过滤（需全量 + 白名单状态展示）。
 /// 旧签名：不合并 Qoder 源（既有调用方/测试零变化）
@@ -281,6 +309,7 @@ pub fn unified_models_whitelisted_ex(
     codearts: Option<(bool, bool)>,
 ) -> Vec<UnifiedModel> {
     let wl = load_whitelist(data_dir);
+    let disabled = load_disabled(data_dir);
     unified_models_ex(
         data_dir,
         wb_enabled,
@@ -292,7 +321,7 @@ pub fn unified_models_whitelisted_ex(
         codearts,
     )
         .into_iter()
-        .filter(|m| whitelist_allows(&wl, &m.id))
+        .filter(|m| whitelist_allows(&wl, &m.id) && !disabled_rejects(&disabled, &m.id))
         .collect()
 }
 

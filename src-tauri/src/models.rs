@@ -169,7 +169,7 @@ pub struct Settings {
     pub silent_checkin: bool,
     #[serde(default = "default_true")]
     pub auto_start_proxy: bool,
-    /// 启动时自动开启 API 网关（7864，监听 0.0.0.0）：默认关，避免升级后自动向局域网暴露服务
+    /// 启动时自动开启 API 网关（7865，监听 0.0.0.0）：默认关，避免升级后自动向局域网暴露服务
     #[serde(default)]
     pub auto_start_api: bool,
     #[serde(default = "default_true")]
@@ -531,7 +531,7 @@ pub fn is_valid_app_key(k: &str) -> bool {
 }
 
 fn default_api_port() -> u16 {
-    7864
+    7865
 }
 fn default_api_model() -> String {
     "deepseek-v4-flash".into()

@@ -13,21 +13,21 @@ import GatewayHeader from './GatewayHeader';
 import InterfaceConfig from './InterfaceConfig';
 import ApiKeysManager from './ApiKeysManager';
 import CustomModelsPanel from './CustomModelsPanel';
-import EcoAccess from './EcoAccess';
 import FingerprintSanitizePanel from './FingerprintSanitizePanel';
 import ResourceSummary from './ResourceSummary';
 import ToolAliasPanel from './ToolAliasPanel';
 import UsageStatsPanel from './UsageStatsPanel';
+import ModelDisablePanel from './ModelDisablePanel';
 
-type TabKey = 'overview' | 'config' | 'keys' | 'usage' | 'custom' | 'eco' | 'sanitize' | 'toolalias';
+type TabKey = 'overview' | 'config' | 'models' | 'keys' | 'usage' | 'custom' | 'sanitize' | 'toolalias';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'overview', label: '概览' },
   { key: 'config', label: '接口配置' },
+  { key: 'models', label: '模型禁用' },
   { key: 'keys', label: 'API Keys 管理' },
   { key: 'usage', label: '用量统计' },
   { key: 'custom', label: '自定义模型' },
-  { key: 'eco', label: '生态接入' },
   { key: 'sanitize', label: '指纹清洗' },
   { key: 'toolalias', label: '工具别名' },
 ];
@@ -79,6 +79,7 @@ export default function ApiManagerModal() {
       <div className="mt-3 h-[calc(120vh_-_896px)] min-h-[288px] overflow-y-auto pr-0.5">
         {tab === 'overview' && <ResourceSummary />}
         {tab === 'config' && <InterfaceConfig />}
+        {tab === 'models' && <ModelDisablePanel />}
         {tab === 'keys' && (
           <ApiKeysManager onSubModalChange={(v) => { subOpenRef.current = v; }} />
         )}
@@ -86,7 +87,6 @@ export default function ApiManagerModal() {
         {tab === 'custom' && (
           <CustomModelsPanel onSubModalChange={(v) => { subOpenRef.current = v; }} />
         )}
-        {tab === 'eco' && <EcoAccess />}
         {tab === 'sanitize' && <FingerprintSanitizePanel />}
         {tab === 'toolalias' && <ToolAliasPanel />}
       </div>
