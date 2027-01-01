@@ -1,7 +1,8 @@
 //! APIFULI 渠道统一管理（https://apifuli.com）。
 //!
-//! - 账户（邮箱/密码）与同步到的 Key 快照写入现有 Stronghold 加密保险库
-//!   （命名空间 `apifuli`），不落明文；
+//! - 账户（邮箱/密码）与同步到的 Key 快照写入独立的 DPAPI 加密文件
+//!   （`data/apifuli_accounts.dat`，仅当前 Windows 用户可解密），不落明文；
+//!   独立文件避免与正在运行的旧版应用争用共享 Stronghold 快照；
 //! - 登录、令牌刷新、账户信息、分组、Key 列表全部由后端请求上游，前端只拿掩码；
 //! - Key 的完整明文仅在同步时上游返回明文或「显示 Key」时按需返回，列表接口不下发。
 
@@ -16,8 +17,7 @@ use tauri::State;
 use crate::state::AppState;
 
 const BASE_URL: &str = "https://apifuli.com";
-const VAULT_NS: &str = "apifuli";
-const VAULT_KEY: &str = "accounts";
+const STORE_FILE: &str = "apifuli_accounts.dat";
 
 static APIFULI_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
@@ -161,16 +161,39 @@ fn lock_store() -> Result<std::sync::MutexGuard<'static, ()>, String> {
         .map_err(|_| "APIFULI 管理状态异常，请重启应用后重试".to_string())
 }
 
+fn store_path(data_dir: &std::path::Path) -> std::path::PathBuf {
+    data_dir.join("data").join(STORE_FILE)
+}
+
 fn load_store(data_dir: &std::path::Path) -> Result<ApifuliStore, String> {
-    match crate::vault::ns_get_checked(data_dir, VAULT_NS, VAULT_KEY)? {
-        Some(v) => serde_json::from_value(v).map_err(|e| format!("APIFULI 本地数据解析失败：{e}")),
-        None => Ok(ApifuliStore::default()),
+    let path = store_path(data_dir);
+    let blob = match std::fs::read(&path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(ApifuliStore::default()),
+        Err(e) => return Err(format!("读取 APIFULI 本地数据失败：{e}")),
+    };
+    if blob.is_empty() {
+        return Ok(ApifuliStore::default());
     }
+    let plain = crate::vault::dpapi::unprotect(&blob)
+        .map_err(|e| format!("APIFULI 本地数据解密失败：{e}"))?;
+    serde_json::from_slice(&plain).map_err(|e| format!("APIFULI 本地数据解析失败：{e}"))
 }
 
 fn save_store(data_dir: &std::path::Path, store: &ApifuliStore) -> Result<(), String> {
-    let v = serde_json::to_value(store).map_err(|e| format!("APIFULI 本地数据序列化失败：{e}"))?;
-    crate::vault::ns_set(data_dir, VAULT_NS, VAULT_KEY, &v)
+    let plain = serde_json::to_vec(store).map_err(|e| format!("APIFULI 本地数据序列化失败：{e}"))?;
+    let blob = crate::vault::dpapi::protect(&plain)
+        .map_err(|e| format!("APIFULI 本地数据加密失败：{e}"))?;
+    let path = store_path(data_dir);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建 APIFULI 数据目录失败：{e}"))?;
+    }
+    // 写临时文件后原子替换，避免进程中断留下半截密文
+    let tmp = path.with_extension("dat.tmp");
+    std::fs::write(&tmp, &blob)
+        .map_err(|e| format!("写入 APIFULI 本地数据失败（{}）：{e}", tmp.display()))?;
+    std::fs::rename(&tmp, &path)
+        .map_err(|e| format!("保存 APIFULI 本地数据失败（{}）：{e}", path.display()))
 }
 
 fn now_ms() -> i64 {
@@ -629,16 +652,25 @@ pub fn apifuli_add_account(
     password: String,
     note: Option<String>,
 ) -> Result<ApifuliAccountView, String> {
+    let _guard = lock_store()?;
+    add_account_core(&state.data_dir, email, password, note)
+}
+
+/// 添加并首次登录同步一个账户（调用方需持有 APIFULI 进程锁）。
+fn add_account_core(
+    data_dir: &std::path::Path,
+    email: String,
+    password: String,
+    note: Option<String>,
+) -> Result<ApifuliAccountView, String> {
     let email = email.trim().to_lowercase();
-    let password = password.trim().to_string();
     if !email.contains('@') || !email.contains('.') || email.len() < 5 {
         return Err("请输入有效的邮箱地址".into());
     }
     if password.is_empty() {
         return Err("请输入账户密码".into());
     }
-    let _guard = lock_store()?;
-    let mut store = load_store(&state.data_dir)?;
+    let mut store = load_store(data_dir)?;
     if store.accounts.iter().any(|a| a.email.eq_ignore_ascii_case(&email)) {
         return Err("该账户已在 APIFULI 渠道列表中".into());
     }
@@ -655,8 +687,45 @@ pub fn apifuli_add_account(
     do_sync(&mut account, true)?;
     let view = view_account(&account);
     store.accounts.push(account);
-    save_store(&state.data_dir, &store)?;
+    save_store(data_dir, &store)?;
     Ok(view)
+}
+
+/// 本地 CLI 导入：每行 `邮箱 密码`（空白分隔），复用与界面「添加账户」相同的登录同步流程。
+/// 仅输出邮箱、Key 数量或脱敏后的错误信息，不输出密码与 Key 明文。
+pub fn cli_import_text(data_dir: &std::path::Path, text: &str) -> String {
+    let mut report: Vec<String> = Vec::new();
+    for (idx, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 2 {
+            report.push(format!("第 {} 行：格式错误（需要邮箱和密码）", idx + 1));
+            continue;
+        }
+        let email = parts[0].to_string();
+        let password = parts[1..].join(" ");
+        let result = (|| -> Result<ApifuliAccountView, String> {
+            let _guard = lock_store()?;
+            // 已存在的账户跳过（便于重复执行导入）
+            let exists = load_store(data_dir)?
+                .accounts
+                .iter()
+                .any(|a| a.email.eq_ignore_ascii_case(email.trim()));
+            if exists {
+                return Err("__SKIP__".to_string());
+            }
+            add_account_core(data_dir, email.clone(), password, None)
+        })();
+        match result {
+            Ok(v) => report.push(format!("{}：成功，同步到 {} 个 Key", v.email, v.keys.len())),
+            Err(e) if e == "__SKIP__" => report.push(format!("{}：已存在，跳过", email)),
+            Err(e) => report.push(format!("{}：失败 - {}", email, e)),
+        }
+    }
+    report.join("\n")
 }
 
 #[tauri::command(async)]

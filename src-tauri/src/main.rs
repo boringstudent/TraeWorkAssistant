@@ -307,6 +307,28 @@ fn main() {
         std::process::exit(tasks::run_cli_task(&task, &state));
     }
 
+    // 本地 CLI 导入 APIFULI 账户（`--apifuli-import <txt>`）：每行 `邮箱 密码`。
+    // 复用界面「添加账户」的登录与同步逻辑，导入后写入现有加密保险库；不启动 GUI。
+    {
+        let args: Vec<String> = std::env::args().collect();
+        if args.get(1).map(String::as_str) == Some("--apifuli-import") {
+            let Some(path) = args.get(2) else {
+                eprintln!("用法：ai-work-assistant --apifuli-import <账户txt路径>");
+                std::process::exit(2);
+            };
+            let text = match std::fs::read_to_string(path) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("读取导入文件失败：{e}");
+                    std::process::exit(2);
+                }
+            };
+            let report = commands::apifuli::cli_import_text(&state.data_dir, &text);
+            println!("{report}");
+            std::process::exit(0);
+        }
+    }
+
     if let Some(note) = &migrate_note {
         fs_utils::app_log(&state.data_dir, note);
         eprintln!("{note}");

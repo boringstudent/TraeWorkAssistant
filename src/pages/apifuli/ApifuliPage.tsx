@@ -663,7 +663,7 @@ export default function ApifuliPage() {
           onDeleteKey={(aid, key) => setDeleteKeyTarget({ accountId: aid, key })}
         />
         <p className="mt-2 text-[11px] text-slate-400 dark:text-zinc-500">
-          列表只显示掩码；点击「显示」「复制」才会按需读取本机加密保险库中的完整 Key。账户密码、令牌与 Key 快照保存在本机 Stronghold 保险库，不会通过账户列表返回。
+          列表只显示掩码；点击「显示」「复制」才会按需读取本机加密存储中的完整 Key。账户密码、令牌与 Key 快照保存在本机 DPAPI 加密文件，不会通过账户列表返回。
         </p>
       </div>
 
@@ -745,7 +745,7 @@ export default function ApifuliPage() {
             />
           </div>
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-zinc-800/50 dark:text-zinc-400">
-            将向 <code>https://apifuli.com</code> 登录并自动同步分组、余额与全部 Key。密码与同步到的 Key 只保存在本机加密保险库；启用两步验证的账户需先在网站完成验证。
+            将向 <code>https://apifuli.com</code> 登录并自动同步分组、余额与全部 Key。密码与同步到的 Key 只保存在本机 DPAPI 加密文件；启用两步验证的账户需先在网站完成验证。
           </div>
         </div>
       </Modal>
