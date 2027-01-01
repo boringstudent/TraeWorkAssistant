@@ -495,7 +495,7 @@ pub struct Settings {
     #[serde(default = "default_qoder_sessions_compact_hhmm")]
     pub qoder_sessions_compact_hhmm: String,
     // ── 侧边栏应用显示（仅 UI 偏好：隐藏不停功能、不删数据、不影响计划任务） ──
-    /// 固定应用：始终显示在侧边栏且不可隐藏（radio 单选，默认 trae）
+    /// 固定应用：始终显示在侧边栏且不可隐藏（radio 单选，默认 apifuli）
     #[serde(default = "default_pinned_app")]
     pub pinned_app: String,
     /// 侧边栏隐藏的应用 key 列表（空 = 全部显示；固定应用即使列入也强制显示）
@@ -527,7 +527,7 @@ pub struct Settings {
 /// 的写入侧（settings_set C4 校验）与读取侧（state.rs 归一）共用，杜绝多处
 /// 硬编码漂移——新增应用时仅需改此处与前端 APP_TABS
 pub fn is_valid_app_key(k: &str) -> bool {
-    matches!(k, "trae" | "buddy" | "qoder" | "doubao" | "codearts" | "buddy-ai")
+    matches!(k, "apifuli" | "codearts" | "doubao" | "buddy-ai")
 }
 
 fn default_api_port() -> u16 {
@@ -536,9 +536,9 @@ fn default_api_port() -> u16 {
 fn default_api_model() -> String {
     "deepseek-v4-flash".into()
 }
-/// 侧边栏固定应用默认 trae（主应用与回退项）
+/// 侧边栏固定应用默认 apifuli（APIFULI 渠道占位页，主应用与回退项）
 fn default_pinned_app() -> String {
-    "trae".into()
+    "apifuli".into()
 }
 
 fn default_port() -> u16 {

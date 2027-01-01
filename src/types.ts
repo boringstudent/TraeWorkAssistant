@@ -2,34 +2,15 @@
 // 嵌套对象（CheckinOpts / LogsOpts / Settings）的字段必须保持 snake_case。
 
 export type ViewKey =
-  | 'dashboard'
-  | 'accounts'
-  | 'checkin'
-  | 'credits'
-  | 'logs'
-  | 'api-service'
-  | 'settings'
+  // APIFULI 渠道（占位空白页，后续接入）
+  | 'apifuli-home'
   // 豆包应用页面（侧边栏应用切换 Tab → 豆包）
   | 'doubao-overview'
   | 'doubao-accounts'
   | 'doubao-checkin'
   | 'doubao-quota'
   | 'doubao-settings'
-  // Buddy 应用页面（侧边栏应用切换 Tab → Buddy，批次1）
-  | 'buddy-overview'
-  | 'buddy-accounts'
-  | 'buddy-checkin'
-  | 'buddy-credits'
-  | 'buddy-api-service'
-  | 'buddy-settings'
-  // Qoder 应用页面（F-80：IDE / Work / CLI 三端，单一 Tab 承载）
-  | 'qoder-overview'
-  | 'qoder-accounts'
-  | 'qoder-checkin'
-  | 'qoder-credits'
   | 'codearts-credits'
-  | 'qoder-api-service'
-  | 'qoder-settings'
   // CodeArts（华为云码道，国内站）应用页面（AK/SK 录入 + 签到 + 积分 + 网关资源调度）
   | 'codearts-overview'
   | 'codearts-accounts'
@@ -44,14 +25,12 @@ export type ViewKey =
   | 'buddyai-api-service'
   | 'buddyai-settings';
 
-/** 侧边栏应用切换（左下角 Tab）：Trae 当前菜单 / Buddy / Qoder（F-80）/ 豆包 / BuddyAI（buddy-ai 国际版） */
-export type AppKey = 'trae' | 'buddy' | 'qoder' | 'codearts' | 'doubao' | 'buddy-ai';
+/** 侧边栏应用切换（左下角 Tab）：APIFULI / CodeArts / 豆包 / BuddyAI（buddy-ai 国际版） */
+export type AppKey = 'apifuli' | 'codearts' | 'doubao' | 'buddy-ai';
 
 /** 各应用的默认落地页 */
 export const APP_HOME_VIEW: Record<AppKey, ViewKey> = {
-  trae: 'dashboard',
-  buddy: 'buddy-overview',
-  qoder: 'qoder-overview',
+  apifuli: 'apifuli-home',
   codearts: 'codearts-overview',
   doubao: 'doubao-overview',
   'buddy-ai': 'buddyai-overview',

@@ -289,7 +289,7 @@ export default function GeneralSettingsPanel() {
       <section className="card p-4">
         <h3 className="mb-1 font-medium">应用显示</h3>
         <p className="mb-3 text-xs text-slate-400">
-          控制左下角侧边栏显示哪些应用。「固定应用」始终显示且不可隐藏（默认 Trae）；其余应用可自由勾选。
+          控制左下角侧边栏显示哪些应用。「固定应用」始终显示且不可隐藏（默认 APIFULI）；其余应用可自由勾选。
           「侧边栏显示」行可上下拖动调整展示顺序（保存后侧边栏应用 Tab 按新顺序排列）；
           隐藏仅收起入口，<b>不删除账号数据、不影响签到 / 保活等定时任务</b>，重新勾选即可恢复；
           若当前正在浏览的应用被隐藏，会自动跳回固定应用。按住行首抓手上下拖动调整顺序（触屏/触笔同样支持），
@@ -298,7 +298,7 @@ export default function GeneralSettingsPanel() {
         <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
           <div className="space-y-2">
             <label className="label">固定应用（始终显示）</label>
-            {/* buddy-ai / codearts（opt-in 应用）默认隐藏、不参与固定应用（Sidebar 同口径；后端 state.rs 脏值回落 trae） */}
+            {/* buddy-ai / codearts（opt-in 应用）默认隐藏、不参与固定应用（Sidebar 同口径；后端 state.rs 脏值回落 apifuli） */}
             {APP_TABS.filter((t) => !OPT_IN_APPS.has(t.key)).map((tab) => (
               <label key={tab.key} className="flex items-center gap-2">
                 <input
@@ -576,7 +576,7 @@ export default function GeneralSettingsPanel() {
         </div>
         <p className="mb-3 text-xs text-slate-400">
           签到完成 / 调度任务失败 / 定时任务完成（默认关，仅签到/成长类奖励任务，快照/续期/同步类高频任务不推；注意 Server酱 免费档每日仅 5 条）时推送到手机（Bark / Server酱 / PushPlus）或自建
-          Webhook，对全部应用（Trae、WorkBuddy、Qoder、豆包、Buddy 国际版）共用，未配置的渠道自动跳过；修改后点底部「保存设置」生效。
+          Webhook，对全部应用（APIFULI、CodeArts、豆包、Buddy 国际版）共用，未配置的渠道自动跳过；修改后点底部「保存设置」生效。
         </p>
         {/* 事件开关组：横排一条，与下方渠道输入视觉分离 */}
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-slate-200/70 bg-slate-50/60 px-3.5 py-2.5 text-sm dark:border-zinc-700/50 dark:bg-zinc-800/30">

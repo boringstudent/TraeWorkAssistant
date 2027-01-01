@@ -130,9 +130,7 @@ export function resolveAppIcon(name: string | null | undefined): LucideIcon | nu
 
 /** 各应用内置默认图标名（与 APP_TABS 一致，设置页「恢复默认」用） */
 export const DEFAULT_APP_ICONS: Record<AppKey, string> = {
-  trae: 'Sparkles',
-  buddy: 'Bot',
-  qoder: 'Boxes',
+  apifuli: 'Sparkles',
   codearts: 'Code2',
   doubao: 'LayoutGrid',
   'buddy-ai': 'Globe',

@@ -419,18 +419,19 @@ impl AppState {
                 .unwrap_or(1);
             s.buddy_ai_credits_sync_days = v.to_string();
         }
-        // 侧边栏应用显示：固定应用零值回填（kv 全缺失走 Settings::default() 时 String=""）
-        if s.pinned_app.trim().is_empty() || s.pinned_app == "buddy-ai" {
-            // buddy-ai（国际版）默认隐藏、不参与固定应用（GeneralSettingsPanel 同口径）；
-            // 脏值防御性回落 trae
-            s.pinned_app = "trae".into();
+        // 侧边栏应用显示：固定应用归一（kv 全缺失/旧配置 trae|buddy|qoder 等非法值或
+        // opt-in 应用 buddy-ai/codearts 均回落 apifuli，与前端 appVisibility.ts 同口径）
+        if !crate::models::is_valid_app_key(&s.pinned_app)
+            || matches!(s.pinned_app.as_str(), "buddy-ai" | "codearts")
+        {
+            s.pinned_app = "apifuli".into();
         }
         // 隐藏列表归一：丢弃非法 key、去重排序；固定应用强制可见（双保险，前端同样约束）
         {
             let pinned = s.pinned_app.clone();
-            s.hidden_apps.retain(|k| {
-                matches!(k.as_str(), "trae" | "buddy" | "qoder" | "doubao") && k != &pinned
-            });
+            // 可隐藏（非 opt-in）渠道：apifuli / doubao；已移除渠道 trae/buddy/qoder 一并丢弃
+            s.hidden_apps
+                .retain(|k| matches!(k.as_str(), "apifuli" | "doubao") && k != &pinned);
             s.hidden_apps.sort_unstable();
             s.hidden_apps.dedup();
         }

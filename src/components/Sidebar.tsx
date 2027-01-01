@@ -13,8 +13,6 @@ import {
   Palette,
   Info,
   Sparkles,
-  Bot,
-  Boxes,
   LayoutGrid,
   Globe,
   Code2,
@@ -30,13 +28,9 @@ import SystemDialog from './SystemDialog';
 
 export type { ViewKey };
 
-const NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
-  { key: 'dashboard', label: '概览', icon: LayoutDashboard },
-  { key: 'accounts', label: '账号管理', icon: Users },
-  { key: 'checkin', label: '一键签到', icon: PlayCircle },
-  { key: 'credits', label: '积分看板', icon: Coins },
-  { key: 'api-service', label: '资源调度', icon: Server },
-  { key: 'settings', label: '环境配置', icon: Settings },
+/** APIFULI 渠道菜单：仅占位空白页，后续再接入该渠道功能 */
+const APIFULI_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
+  { key: 'apifuli-home', label: 'APIFULI', icon: Sparkles },
 ];
 
 /** 豆包应用菜单：概述 / 账号管理 / 一键签到 / 额度看板 / 环境配置 */
@@ -46,26 +40,6 @@ const DOUBAO_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
   { key: 'doubao-checkin', label: '一键签到', icon: CalendarCheck },
   { key: 'doubao-quota', label: '额度看板', icon: TrendingUp },
   { key: 'doubao-settings', label: '环境配置', icon: Settings },
-];
-
-/** Buddy 应用菜单（workbuddy-product-design.md §3.7.0：五页应用级子导航，批次1） */
-const BUDDY_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
-  { key: 'buddy-overview', label: '概述', icon: LayoutDashboard },
-  { key: 'buddy-accounts', label: '账号管理', icon: Users },
-  { key: 'buddy-checkin', label: '签到与成长', icon: PlayCircle },
-  { key: 'buddy-credits', label: '积分看板', icon: Coins },
-  { key: 'buddy-api-service', label: '资源调度', icon: Server },
-  { key: 'buddy-settings', label: '环境配置', icon: Settings },
-];
-
-/** Qoder 应用菜单（F-80：IDE / Work / CLI 三端共用六页子导航，P1 对齐 Buddy） */
-const QODER_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
-  { key: 'qoder-overview', label: '概述', icon: LayoutDashboard },
-  { key: 'qoder-accounts', label: '账号管理', icon: Users },
-  { key: 'qoder-checkin', label: '每日签到', icon: PlayCircle },
-  { key: 'qoder-credits', label: '积分看板', icon: Coins },
-  { key: 'qoder-api-service', label: '资源调度', icon: Server },
-  { key: 'qoder-settings', label: '环境配置', icon: Settings },
 ];
 
 /** CodeArts 应用菜单（华为云码道，国内站：AK/SK 入池 + 签到 + 积分 + 网关资源调度） */
@@ -88,12 +62,11 @@ const BUDDYAI_NAV: { key: ViewKey; label: string; icon: typeof Users }[] = [
   { key: 'buddyai-settings', label: '环境配置', icon: Settings },
 ];
 
-/** 应用切换 Tab：trae = 当前菜单；buddy = 批次1接入；qoder = F-80 接入；doubao = 接入中；
- *  buddy-ai = 国际版独立池（默认隐藏，系统设置-应用显示 opt-in） */
+/** 应用切换 Tab：apifuli = APIFULI 渠道占位空白页；codearts = 华为云码道；doubao = 豆包；
+ *  buddy-ai = 国际版独立池（默认隐藏，系统设置-应用显示 opt-in）。
+ *  Trae / Qoder / 国内 Buddy（WorkBuddy）渠道已移除。 */
 export const APP_TABS: { key: AppKey; label: string; icon: typeof Users; disabled?: boolean; title?: string }[] = [
-  { key: 'trae', label: 'Trae', icon: Sparkles },
-  { key: 'buddy', label: 'Buddy', icon: Bot, title: 'WorkBuddy / CodeBuddy' },
-  { key: 'qoder', label: 'Qoder', icon: Boxes, title: 'Qoder CN（Qoder CN IDE / Qoder CN / CLI）' },
+  { key: 'apifuli', label: 'APIFULI', icon: Sparkles, title: 'APIFULI 渠道（空白页）' },
   { key: 'codearts', label: 'CodeArts', icon: Code2, title: '华为云码道（国内站）' },
   { key: 'doubao', label: '豆包', icon: LayoutGrid },
   { key: 'buddy-ai', label: 'BuddyAI', icon: Globe, title: 'Buddy 国际版（buddy-ai 独立池）' },
@@ -143,19 +116,15 @@ export default function Sidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeApp, pinnedApp, settings?.hidden_apps, settings?.buddy_ai_visible, settings?.codearts_visible]);
 
-  // 按当前应用切换菜单：Trae → 现有 6 页；豆包 → 3 页；Buddy → 6 页；Qoder → 6 页（F-80）；BuddyAI → 6 页（国际版对齐 Buddy 产品形态）
+  // 按当前应用切换菜单：APIFULI → 占位空白页；豆包 → 3 页；CodeArts → 6 页；BuddyAI → 6 页
   const nav =
     activeApp === 'doubao'
       ? DOUBAO_NAV
-      : activeApp === 'buddy'
-      ? BUDDY_NAV
-      : activeApp === 'qoder'
-      ? QODER_NAV
       : activeApp === 'codearts'
       ? CODEARTS_NAV
       : activeApp === 'buddy-ai'
       ? BUDDYAI_NAV
-      : NAV;
+      : APIFULI_NAV;
 
   // 主题轮询：每次点击切换到下一个主题并持久化
   const cycleTheme = async () => {

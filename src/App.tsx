@@ -6,30 +6,14 @@ import Toaster from './components/Toaster';
 import { useAppStore } from './store';
 import { api } from './lib/tauri';
 import { resolveTheme } from './lib/themes';
-import Dashboard from './pages/Dashboard';
-import Accounts from './pages/Accounts';
-import Checkin from './pages/Checkin';
-import Logs from './pages/Logs';
-import Settings from './pages/Settings';
-import ApiService from './pages/ApiService';
+import ApifuliPage from './pages/apifuli/ApifuliPage';
 import DoubaoOverview from './pages/doubao/DoubaoOverview';
 import DoubaoAccounts from './pages/doubao/DoubaoAccounts';
 import DoubaoCheckin from './pages/doubao/DoubaoCheckin';
 import DoubaoQuotaDashboard from './pages/doubao/DoubaoQuotaDashboard';
 import DoubaoSettings from './pages/doubao/DoubaoSettings';
-import BuddyOverview from './pages/buddy/BuddyOverview';
-import BuddyAccounts from './pages/buddy/BuddyAccounts';
-import BuddyCheckin from './pages/buddy/BuddyCheckin';
-// 积分看板（credits-dashboard-plan.md；平台拆分）：同一组件按 platform 渲染
-// Trae 页（credits 视图）、Buddy 页（buddy-credits 视图）、Qoder 页（qoder-credits 视图，替换旧 QoderCredits.tsx）
+// 积分看板：CodeArts 页通过 platform="codearts" 复用该组件
 import CreditsDashboard from './pages/dashboard/Dashboard';
-import BuddyApiService from './pages/buddy/BuddyApiService';
-import BuddySettings from './pages/buddy/BuddySettings';
-import QoderOverview from './pages/qoder/QoderOverview';
-import QoderAccounts from './pages/qoder/QoderAccounts';
-import QoderCheckin from './pages/qoder/QoderCheckin';
-import QoderApiService from './pages/qoder/QoderApiService';
-import QoderSettings from './pages/qoder/QoderSettings';
 import CodeArtsOverview from './pages/codearts/CodeArtsOverview';
 import CodeArtsAccounts from './pages/codearts/CodeArtsAccounts';
 import CodeArtsCheckin from './pages/codearts/CodeArtsCheckin';
@@ -42,26 +26,11 @@ import BuddyAiCredits from './pages/buddyai/BuddyAiCredits';
 import BuddyAiApiService from './pages/buddyai/BuddyAiApiService';
 import BuddyAiSettings from './pages/buddyai/BuddyAiSettings';
 import ApiManagerModal from './components/api/ApiManagerModal';
-import TraeWorkMigrationGuide from './components/TraeWorkMigrationGuide';
 
 function renderView(view: string) {
   switch (view) {
-    case 'dashboard':
-      return <Dashboard />;
-    case 'accounts':
-      return <Accounts />;
-    case 'checkin':
-      return <Checkin />;
-    case 'credits':
-      // key 强制按平台重挂载：两视图共用同一组件类型，缺 key 时 React 复用实例仅更新 props，
-      // 挂载数据加载 useEffect 不重跑，切换平台后另一平台数据全空
-      return <CreditsDashboard key="trae" platform="trae" />;
-    case 'logs':
-      return <Logs />;
-    case 'api-service':
-      return <ApiService />;
-    case 'settings':
-      return <Settings />;
+    case 'apifuli-home':
+      return <ApifuliPage />;
     case 'doubao-overview':
       return <DoubaoOverview />;
     case 'doubao-accounts':
@@ -72,30 +41,6 @@ function renderView(view: string) {
       return <DoubaoQuotaDashboard />;
     case 'doubao-settings':
       return <DoubaoSettings />;
-    case 'buddy-overview':
-      return <BuddyOverview />;
-    case 'buddy-accounts':
-      return <BuddyAccounts />;
-    case 'buddy-checkin':
-      return <BuddyCheckin />;
-    case 'buddy-credits':
-      return <CreditsDashboard key="buddy" platform="buddy" />;
-    case 'buddy-api-service':
-      return <BuddyApiService />;
-    case 'buddy-settings':
-      return <BuddySettings />;
-    case 'qoder-overview':
-      return <QoderOverview />;
-    case 'qoder-accounts':
-      return <QoderAccounts />;
-    case 'qoder-checkin':
-      return <QoderCheckin />;
-    case 'qoder-credits':
-      return <CreditsDashboard key="qoder" platform="qoder" />;
-    case 'qoder-api-service':
-      return <QoderApiService key="qoder-api-service" />;
-    case 'qoder-settings':
-      return <QoderSettings />;
     case 'codearts-overview':
       return <CodeArtsOverview />;
     case 'codearts-credits':
@@ -121,7 +66,7 @@ function renderView(view: string) {
     case 'buddyai-settings':
       return <BuddyAiSettings />;
     default:
-      return <Dashboard />;
+      return <ApifuliPage />;
   }
 }
 
@@ -201,8 +146,6 @@ export default function App() {
       <Toaster />
       {/* 全局 API 管理弹窗（任意 activeApp 视图均可打开，unified-api-gateway-design §5.2） */}
       <ApiManagerModal />
-      {/* Trae 双应用合并升级引导（首启有迁移报告时弹出，关闭落标记后不再展示） */}
-      <TraeWorkMigrationGuide />
     </div>
   );
 }

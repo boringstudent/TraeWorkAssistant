@@ -1,11 +1,11 @@
 /**
  * 全局 API 管理 · 网关使用帮助弹窗（GatewayHeader 帮助图标入口）
- * 左侧使用说明（端点 / 鉴权 / cURL 示例 / 资源调度 / 模型档位与 Max Mode，与 InterfaceConfig 文案一致）+
- * 右侧当前支持模型列表（供应商 / 模型名称 / 倍率 / 档位 / Max Mode / 图片 / 来源池，
+ * 左侧使用说明（端点 / 鉴权 / cURL 示例 / 资源调度 / 模型档位，与 InterfaceConfig 文案一致）+
+ * 右侧当前支持模型列表（供应商 / 模型名称 / 倍率 / 档位 / 图片 / 来源池，
  * table-fixed 定宽防横向滚动，带搜索过滤）。
  * 资源调度说明覆盖三层语义：自定义直达 → nodes 节点链（全局 / per_model）→ 池内取号，
  * 并指向「资源总览 → 调度策略中心」调整入口（任务7）。
- * 数据源：unified_models（实时聚合 Trae / Buddy / BuddyAI 国际 / Qoder / CodeArts / 自定义 多池）+ gateway_settings_get（端口）。
+ * 数据源：unified_models（实时聚合 BuddyAI 国际 / CodeArts / 自定义 多池）+ gateway_settings_get（端口）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleHelp, Copy, Search } from 'lucide-react';
@@ -18,10 +18,7 @@ import { useAppStore } from '../../store';
 import type { GatewaySettings, LanIfaceIp, Settings, UnifiedModel } from '../../types';
 
 const POOL_LABELS: Record<string, string> = {
-  trae: 'Trae',
-  buddy: 'Buddy',
   'buddy-ai': 'BuddyAI 国际',
-  qoder: 'Qoder',
   codearts: 'CodeArts',
   custom: '自定义',
 };
@@ -251,7 +248,7 @@ export default function GatewayHelpModal({ open, onClose }: { open: boolean; onC
                 纯自定义模型（无同名内置源）直达；可用 <code>custom/模型名</code> 前缀或 Key 绑定「自定义上游池」显式优先。
               </p>
               <p>
-                <span className="font-medium text-slate-600 dark:text-zinc-300">多源同名模型（Trae/Buddy/BuddyAI 国际/Qoder/CodeArts/自定义）：</span>
+                <span className="font-medium text-slate-600 dark:text-zinc-300">多源同名模型（BuddyAI 国际/CodeArts/自定义）：</span>
                 按「调度策略中心」的节点链从左到右取首个健康池，后续节点作为跨池移交顺序；<code>auto</code> 在原位对其余未入链的可用池按 积分先到期 → 免费/低倍率 → 积分多 智能兜底。空链等同 <code>[auto]</code>。仅单源可用时直接路由该池。
               </p>
               <p>
@@ -261,14 +258,14 @@ export default function GatewayHelpModal({ open, onClose }: { open: boolean; onC
               <p>
                 <span className="font-medium text-slate-600 dark:text-zinc-300">模型目录标注来源池：</span>
                 「资源总览 → 调度策略中心」开启后，/v1/models 目录为多源同名模型附带{' '}
-                <code>trae/xxx</code>、<code>buddy/xxx</code>、<code>buddy-ai/xxx</code>、<code>qoder/xxx</code>、<code>codearts/xxx</code>、<code>custom/xxx</code>{' '}
+                <code>buddy-ai/xxx</code>、<code>codearts/xxx</code>、<code>custom/xxx</code>{' '}
                 别名条目（各池同名模型倍率与效果不同），
                 右表「来源」列同步标注模型由哪些池服务；请求使用带池前缀的模型 ID 即点名锁定该池——
                 单池服务、不参与跨池移交，该池不可用时直接报错（前缀优先级高于 Key 绑定与全局节点链）；关闭时目录保持原形态。
               </p>
               <p>
                 <span className="font-medium text-slate-600 dark:text-zinc-300">池内取号：</span>
-                Trae 池 / Buddy 池 / BuddyAI 国际池 / Qoder 池 / CodeArts 池各自独立配置策略（默认积分先过期优先，可选 余额多优先 / 随机 / 三因子加权 / P2C）。
+                BuddyAI 国际池 / CodeArts 池各自独立配置策略（默认积分先过期优先，可选 余额多优先 / 随机 / 三因子加权 / P2C）。
               </p>
               <p className="text-slate-400 dark:text-zinc-500">
                 调整入口：「资源总览」Tab → 调度策略中心（节点可增删、拖动或按钮排序，运行中网关即时生效，无需重启）。
@@ -277,26 +274,15 @@ export default function GatewayHelpModal({ open, onClose }: { open: boolean; onC
           </div>
 
           <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-zinc-800/50">
-            <p className="mb-2 font-medium text-slate-700 dark:text-zinc-200">模型档位与 Max Mode</p>
+            <p className="mb-2 font-medium text-slate-700 dark:text-zinc-200">模型档位</p>
             <div className="space-y-1.5 leading-relaxed text-slate-500 dark:text-zinc-400">
               <p>
                 <span className="font-medium text-slate-600 dark:text-zinc-300">思考档位：</span>
                 统一六档 minimal / low / medium / high / xhigh / max。请求体{' '}
                 <code>reasoning_effort</code>（OpenAI 兼容）或 <code>thinking</code>（Anthropic 兼容）
-                传入后按池自动映射——Trae 三档 light / high / extra_high，
-                Buddy / BuddyAI 国际 按上游声明下发，
-                Qoder 暂不支持档位透传（目录思考档位仅展示），
+                传入后按池自动映射——BuddyAI 国际 按上游声明下发，
                 CodeArts 上游兼容 OpenAI reasoning_effort，显式传入时随请求体透传（未传入走上游默认）；
-                档位列取多池声明并集（统一档位值）。Trae 侧未实证的模型显式请求档位时按
-                统一映射填充默认下发，未显式请求时走上游默认（默认深度思考 high 仅对已实证模型生效）。
-              </p>
-              <p>
-                <span className="font-medium text-slate-600 dark:text-zinc-300">Max Mode（1M 上下文，仅 Trae 池）：</span>
-                右表「Max」列为 ✓ 的模型在 ID 后加 <code>-max</code> 后缀即可启用（如 <code>glm-5.3-max</code>），
-                网关自动剥离后缀并向 Trae 注入；也可在 OpenAI 兼容请求体直传{' '}
-                <code>&quot;is_max_mode&quot;: true</code>；或在 Trae 资源调度页的模型目录勾选该模型的「长上下文」，
-                网关对该模型的每个 Trae 请求自动启用（不影响 Qoder 等其他池）。表外模型加后缀不生效；
-                特例 <code>qwen3.8-max</code> 本身以 -max 结尾，启用需写 <code>qwen3.8-max-max</code>。
+                档位列取多池声明并集（统一档位值）。
               </p>
             </div>
           </div>
@@ -322,13 +308,12 @@ export default function GatewayHelpModal({ open, onClose }: { open: boolean; onC
             <table className="w-full table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-400 dark:border-zinc-700 dark:bg-zinc-800/50 dark:text-zinc-500">
-                  <th className="w-[11%] px-2 py-2 font-medium">供应商</th>
-                  <th className="w-[19%] px-2 py-2 font-medium">模型名称</th>
+                  <th className="w-[12%] px-2 py-2 font-medium">供应商</th>
+                  <th className="w-[20%] px-2 py-2 font-medium">模型名称</th>
                   <th className="w-[10%] px-2 py-2 text-right font-medium">倍率</th>
                   <th className="w-[18%] px-2 py-2 font-medium" title="思考档位（统一六档）">档位</th>
-                  <th className="w-[5%] px-2 py-2 text-center font-medium" title="Max Mode（1M 上下文，仅 Trae 池）">Max</th>
                   <th className="w-[5%] px-2 py-2 text-center font-medium">图片</th>
-                  <th className="w-[20%] px-2 py-2 font-medium">来源</th>
+                  <th className="w-[23%] px-2 py-2 font-medium">来源</th>
                   <th className="w-[12%] px-2 py-2 text-right font-medium" title="复制接入配置（接口地址 / API Key / 模型 ID）">复制</th>
                 </tr>
               </thead>
@@ -363,13 +348,6 @@ export default function GatewayHelpModal({ open, onClose }: { open: boolean; onC
                       <td className="truncate px-2 py-2 text-[11px]" title={m.efforts.length ? m.efforts.join(' / ') : undefined}>
                         {m.efforts.length ? (
                           <span className="font-mono text-slate-500 dark:text-zinc-400">{m.efforts.join('/')}</span>
-                        ) : (
-                          <span className="text-slate-400 dark:text-zinc-500">—</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-2 text-center" title={m.max_mode ? '支持 Max Mode（模型 ID 加 -max 后缀启用）' : undefined}>
-                        {m.max_mode ? (
-                          <span className="text-emerald-600 dark:text-emerald-400">✓</span>
                         ) : (
                           <span className="text-slate-400 dark:text-zinc-500">—</span>
                         )}
